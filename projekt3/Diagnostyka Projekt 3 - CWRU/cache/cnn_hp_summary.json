@@ -1,0 +1,56 @@
+{
+  "macro_f1_mean": 0.9639459826821751,
+  "macro_f1_std": 0.042205852852723505,
+  "accuracy_mean": 0.9812613888437547,
+  "accuracy_std": 0.01998343939801844,
+  "per_class_f1_mean": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    0.9169176145703202,
+    0.9539800995024875,
+    0.7685621127489429,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "per_fold": [
+    {
+      "fold": 1,
+      "test_hp": 0,
+      "accuracy": 0.9790368271954675,
+      "balanced_accuracy": 0.9683905548312328,
+      "macro_f1": 0.9678373929608464,
+      "macro_precision": 0.9744402396720278,
+      "macro_recall": 0.9683905548312328
+    },
+    {
+      "fold": 2,
+      "test_hp": 1,
+      "accuracy": 0.9495,
+      "balanced_accuracy": 0.9136752136752136,
+      "macro_f1": 0.8939108966445966,
+      "macro_precision": 0.953669724770642,
+      "macro_recall": 0.9136752136752136
+    },
+    {
+      "fold": 3,
+      "test_hp": 2,
+      "accuracy": 1.0,
+      "balanced_accuracy": 1.0,
+      "macro_f1": 1.0,
+      "macro_precision": 1.0,
+      "macro_recall": 1.0
+    },
+    {
+      "fold": 4,
+      "test_hp": 3,
+      "accuracy": 0.9965087281795512,
+      "balanced_accuracy": 0.994017094017094,
+      "macro_f1": 0.9940356411232575,
+      "macro_precision": 0.9944,
+      "macro_recall": 0.994017094017094
+    }
+  ]
+}
