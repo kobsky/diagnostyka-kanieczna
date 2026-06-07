@@ -1,0 +1,31 @@
+{
+  "split_sizes": {
+    "train": 2990,
+    "val": 641,
+    "test": 641
+  },
+  "curi_hyperparams": {
+    "log_sigma": 3.0,
+    "smooth_sigma": 2.0,
+    "normalize_per_pixel": true,
+    "sign": 1
+  },
+  "curi_val_iou": 0.1321331879582457,
+  "tikhonov_hyperparams": {
+    "lambda_": 0.0054017092708309785,
+    "target_cond": 100.0,
+    "sigma_max": 23.213769459532802,
+    "sigma_min": 0.2027282592060362,
+    "smooth_sigma": 0.5,
+    "sign": -1,
+    "val_iou": 0.018885297461015037
+  },
+  "tikhonov_val_iou": 0.018885297461015037,
+  "test_results_summary": "| Metoda | IoU | Dice | SSIM | MSE | Czas/pr\u00f3bka [ms] | N |\n|---|---|---|---|---|---|---|\n| CURI | 0.1333 | 0.2252 | 0.0162 | 0.1808 | 0.79 | 641 |\n| Tikhonow | 0.0187 | 0.0366 | -0.0005 | 0.3272 | 0.25 | 641 |\n",
+  "gate": {
+    "metric": "CURI IoU on class=1",
+    "value": 0.06926947236175175,
+    "threshold": 0.3,
+    "status": "FAILED"
+  }
+}

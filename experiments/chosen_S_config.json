@@ -1,0 +1,24 @@
+{
+  "geometry": {
+    "angle_offset_rad": 3.141592653589793,
+    "direction": "CW",
+    "radius": 31.0,
+    "center": [
+      31.5,
+      31.5
+    ],
+    "grid_size": 64,
+    "n_sensors": 21
+  },
+  "sensitivity": {
+    "width": 2.0,
+    "smoothing_sigma": 1.5,
+    "endpoint_boost": 0.0,
+    "symmetric": true
+  },
+  "validation": {
+    "forward_correlation": 0.5313484715985372,
+    "decision": "plateau_confirmed",
+    "physical_rationale": "Rezim lambda ~ 4*d_fantomu \u2014 ray optics na granicy waznosci. Klasyczne CURI/BWTR z postprocessing skompensuja w fazie rekonstrukcji."
+  }
+}

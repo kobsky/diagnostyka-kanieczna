@@ -1,0 +1,32 @@
+{
+  "curi_hyperparams": {
+    "log_sigma": 3.0,
+    "smooth_sigma": 2.0,
+    "normalize_per_pixel": true,
+    "sign": 1,
+    "use_postprocessing": false,
+    "post_relative_peak_threshold": 0.5,
+    "post_region_threshold_factor": 0.6,
+    "post_min_component_size": 15,
+    "post_max_component_size": 150
+  },
+  "curi_val_iou_raw": 0.1321331879582457,
+  "curi_val_iou_macro_post": 0.25854446026349237,
+  "tikhonov_hyperparams": {
+    "lambda_": 0.0054017092708309785,
+    "target_cond": 100.0,
+    "sigma_max": 23.213769459532802,
+    "sigma_min": 0.2027282592060362,
+    "smooth_sigma": 0.5,
+    "sign": -1,
+    "val_iou": 0.018885297461015037
+  },
+  "gate": {
+    "metric": "CURI IoU on class=1",
+    "value": 0.17721786682618684,
+    "threshold": 0.2,
+    "borderline": 0.12,
+    "status": "BORDERLINE"
+  },
+  "test_results_md": "| Metoda | IoU | Dice | SSIM | MSE | Czas/pr\u00f3bka [ms] | N |\n|---|---|---|---|---|---|---|\n| CURI | 0.2395 | 0.3721 | 0.0162 | 0.1808 | 1.73 | 641 |\n| Tikhonow | 0.0187 | 0.0366 | -0.0005 | 0.3272 | 0.52 | 641 |\n"
+}

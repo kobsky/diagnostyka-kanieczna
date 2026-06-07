@@ -1,0 +1,476 @@
+{
+  "etap1_default_geometry": {
+    "thin_line": {
+      "correlation": 0.07407282423291063,
+      "scale_factor": -0.4088929366475553,
+      "rmse_normalized": 1.0829265393907028,
+      "width": 1.0,
+      "smoothing_sigma": 0.0
+    },
+    "thick_line": {
+      "correlation": 0.07684826327271789,
+      "scale_factor": -0.21599438143848995,
+      "rmse_normalized": 1.0828258646400415,
+      "width": 2.0,
+      "smoothing_sigma": 0.0
+    },
+    "gaussian_smoothed": {
+      "correlation": 0.07845601870083674,
+      "scale_factor": -0.4552369155154998,
+      "rmse_normalized": 1.082717673576474,
+      "width": 1.0,
+      "smoothing_sigma": 1.0
+    },
+    "thick_smoothed": {
+      "correlation": 0.08421567193099633,
+      "scale_factor": -0.26291308438383604,
+      "rmse_normalized": 1.082365307134856,
+      "width": 2.0,
+      "smoothing_sigma": 1.5
+    }
+  },
+  "etap2_mds_calibrated": {
+    "thin_line": {
+      "correlation": 0.0003233218148391887,
+      "scale_factor": -0.7817335705647732,
+      "rmse_normalized": 1.0762778813172094,
+      "width": 1.0,
+      "smoothing_sigma": 0.0
+    },
+    "thick_line": {
+      "correlation": 0.0011010808861067136,
+      "scale_factor": -0.41615005460269033,
+      "rmse_normalized": 1.07579294159981,
+      "width": 2.0,
+      "smoothing_sigma": 0.0
+    },
+    "gaussian_smoothed": {
+      "correlation": 0.0011879542826395049,
+      "scale_factor": -0.8775099228737266,
+      "rmse_normalized": 1.0753767477287064,
+      "width": 1.0,
+      "smoothing_sigma": 1.0
+    },
+    "thick_smoothed": {
+      "correlation": 0.0026407801950895345,
+      "scale_factor": -0.5049941085400022,
+      "rmse_normalized": 1.0741425132861704,
+      "width": 2.0,
+      "smoothing_sigma": 1.5
+    }
+  },
+  "etap2b_orientation_search_best": {
+    "cw": true,
+    "offset_deg": 180,
+    "correlation": 0.5313484715985372,
+    "scale_factor": 1.1417133241677313
+  },
+  "etap2c_calibrated_geometry": {
+    "thin_line": {
+      "correlation": 0.5009468365750956,
+      "scale_factor": 1.9653824237966857,
+      "rmse_normalized": 1.0263527050494865,
+      "width": 1.0,
+      "smoothing_sigma": 0.0
+    },
+    "thick_line": {
+      "correlation": 0.5102538915236962,
+      "scale_factor": 1.024842610235153,
+      "rmse_normalized": 1.0257341478048347,
+      "width": 2.0,
+      "smoothing_sigma": 0.0
+    },
+    "gaussian_smoothed": {
+      "correlation": 0.5154580477120578,
+      "scale_factor": 2.109235014390747,
+      "rmse_normalized": 1.0261501910825295,
+      "width": 1.0,
+      "smoothing_sigma": 1.0
+    },
+    "thick_smoothed": {
+      "correlation": 0.5313484715985372,
+      "scale_factor": 1.1417133241677313,
+      "rmse_normalized": 1.0265615777170916,
+      "width": 2.0,
+      "smoothing_sigma": 1.5
+    }
+  },
+  "calibration_mds": {
+    "angle_offset_rad": 0.7531704510735571,
+    "angle_offset_deg": 43.15348810047929,
+    "direction": "CW"
+  },
+  "calibration_final": {
+    "angle_offset_deg": 180,
+    "direction": "CW"
+  },
+  "etap3_endpoint_boost": {
+    "w2.0_s1.0_eb0.0": {
+      "correlation": 0.5213477861611271,
+      "scale_factor": 1.083764806086088,
+      "rmse_normalized": 1.02591796056934,
+      "width": 2.0,
+      "smoothing_sigma": 1.0,
+      "endpoint_boost": 0.0
+    },
+    "w2.0_s1.0_eb0.5": {
+      "correlation": 0.526583881341286,
+      "scale_factor": 1.089009837009704,
+      "rmse_normalized": 1.0230519419952977,
+      "width": 2.0,
+      "smoothing_sigma": 1.0,
+      "endpoint_boost": 0.5
+    },
+    "w2.0_s1.0_eb1.0": {
+      "correlation": 0.5306136712302469,
+      "scale_factor": 1.088577651994311,
+      "rmse_normalized": 1.020502307339273,
+      "width": 2.0,
+      "smoothing_sigma": 1.0,
+      "endpoint_boost": 1.0
+    },
+    "w2.0_s1.0_eb2.0": {
+      "correlation": 0.5361204599064523,
+      "scale_factor": 1.073281519512102,
+      "rmse_normalized": 1.0163504908576324,
+      "width": 2.0,
+      "smoothing_sigma": 1.0,
+      "endpoint_boost": 2.0
+    },
+    "w2.0_s1.0_eb3.0": {
+      "correlation": 0.5394274099306412,
+      "scale_factor": 1.043244553618898,
+      "rmse_normalized": 1.0133820790364922,
+      "width": 2.0,
+      "smoothing_sigma": 1.0,
+      "endpoint_boost": 3.0
+    },
+    "w2.0_s1.5_eb0.0": {
+      "correlation": 0.5313484715985372,
+      "scale_factor": 1.1417133241677313,
+      "rmse_normalized": 1.0265615777170916,
+      "width": 2.0,
+      "smoothing_sigma": 1.5,
+      "endpoint_boost": 0.0
+    },
+    "w2.0_s1.5_eb0.5": {
+      "correlation": 0.5368705096635418,
+      "scale_factor": 1.1480214562074058,
+      "rmse_normalized": 1.0235195234290149,
+      "width": 2.0,
+      "smoothing_sigma": 1.5,
+      "endpoint_boost": 0.5
+    },
+    "w2.0_s1.5_eb1.0": {
+      "correlation": 0.5410126982078775,
+      "scale_factor": 1.147610978722768,
+      "rmse_normalized": 1.0208285873656888,
+      "width": 2.0,
+      "smoothing_sigma": 1.5,
+      "endpoint_boost": 1.0
+    },
+    "w2.0_s1.5_eb2.0": {
+      "correlation": 0.5464680716622776,
+      "scale_factor": 1.1298766510804226,
+      "rmse_normalized": 1.0164981372678057,
+      "width": 2.0,
+      "smoothing_sigma": 1.5,
+      "endpoint_boost": 2.0
+    },
+    "w2.0_s1.5_eb3.0": {
+      "correlation": 0.5495744959816787,
+      "scale_factor": 1.0951913160492948,
+      "rmse_normalized": 1.0134720224284024,
+      "width": 2.0,
+      "smoothing_sigma": 1.5,
+      "endpoint_boost": 3.0
+    },
+    "w2.0_s2.0_eb0.0": {
+      "correlation": 0.5399816354090884,
+      "scale_factor": 1.199839560284722,
+      "rmse_normalized": 1.0284068459215931,
+      "width": 2.0,
+      "smoothing_sigma": 2.0,
+      "endpoint_boost": 0.0
+    },
+    "w2.0_s2.0_eb0.5": {
+      "correlation": 0.5458588001348872,
+      "scale_factor": 1.2080350688230979,
+      "rmse_normalized": 1.0251623024345426,
+      "width": 2.0,
+      "smoothing_sigma": 2.0,
+      "endpoint_boost": 0.5
+    },
+    "w2.0_s2.0_eb1.0": {
+      "correlation": 0.5501303572037118,
+      "scale_factor": 1.208127625855183,
+      "rmse_normalized": 1.0223050319896143,
+      "width": 2.0,
+      "smoothing_sigma": 2.0,
+      "endpoint_boost": 1.0
+    },
+    "w2.0_s2.0_eb2.0": {
+      "correlation": 0.5555064479383686,
+      "scale_factor": 1.1881222145189296,
+      "rmse_normalized": 1.0177535680326548,
+      "width": 2.0,
+      "smoothing_sigma": 2.0,
+      "endpoint_boost": 2.0
+    },
+    "w2.0_s2.0_eb3.0": {
+      "correlation": 0.5583678590047675,
+      "scale_factor": 1.1483020575669378,
+      "rmse_normalized": 1.0146370127621478,
+      "width": 2.0,
+      "smoothing_sigma": 2.0,
+      "endpoint_boost": 3.0
+    },
+    "w3.0_s1.0_eb0.0": {
+      "correlation": 0.5294969451395993,
+      "scale_factor": 0.7506878628287998,
+      "rmse_normalized": 1.0258202790314326,
+      "width": 3.0,
+      "smoothing_sigma": 1.0,
+      "endpoint_boost": 0.0
+    },
+    "w3.0_s1.0_eb0.5": {
+      "correlation": 0.5331773823336828,
+      "scale_factor": 0.7534932026421308,
+      "rmse_normalized": 1.0238137369735585,
+      "width": 3.0,
+      "smoothing_sigma": 1.0,
+      "endpoint_boost": 0.5
+    },
+    "w3.0_s1.0_eb1.0": {
+      "correlation": 0.5362322500956246,
+      "scale_factor": 0.7543600710448221,
+      "rmse_normalized": 1.0219580872054825,
+      "width": 3.0,
+      "smoothing_sigma": 1.0,
+      "endpoint_boost": 1.0
+    },
+    "w3.0_s1.0_eb2.0": {
+      "correlation": 0.5408745927813894,
+      "scale_factor": 0.7508554612755963,
+      "rmse_normalized": 1.0187049523951242,
+      "width": 3.0,
+      "smoothing_sigma": 1.0,
+      "endpoint_boost": 2.0
+    },
+    "w3.0_s1.0_eb3.0": {
+      "correlation": 0.5440872470117771,
+      "scale_factor": 0.7413976860377842,
+      "rmse_normalized": 1.0160507968623411,
+      "width": 3.0,
+      "smoothing_sigma": 1.0,
+      "endpoint_boost": 3.0
+    },
+    "w3.0_s1.5_eb0.0": {
+      "correlation": 0.5369786990518824,
+      "scale_factor": 0.7826986589971425,
+      "rmse_normalized": 1.0269541762202639,
+      "width": 3.0,
+      "smoothing_sigma": 1.5,
+      "endpoint_boost": 0.0
+    },
+    "w3.0_s1.5_eb0.5": {
+      "correlation": 0.5408756098942447,
+      "scale_factor": 0.7861793301611802,
+      "rmse_normalized": 1.0248342456766943,
+      "width": 3.0,
+      "smoothing_sigma": 1.5,
+      "endpoint_boost": 0.5
+    },
+    "w3.0_s1.5_eb1.0": {
+      "correlation": 0.5440592876764132,
+      "scale_factor": 0.7874051053449029,
+      "rmse_normalized": 1.022878006480495,
+      "width": 3.0,
+      "smoothing_sigma": 1.5,
+      "endpoint_boost": 1.0
+    },
+    "w3.0_s1.5_eb2.0": {
+      "correlation": 0.5487861670240597,
+      "scale_factor": 0.7837858068489053,
+      "rmse_normalized": 1.0194641902671706,
+      "width": 3.0,
+      "smoothing_sigma": 1.5,
+      "endpoint_boost": 2.0
+    },
+    "w3.0_s1.5_eb3.0": {
+      "correlation": 0.5519534886524059,
+      "scale_factor": 0.7733190692130569,
+      "rmse_normalized": 1.0167023975671687,
+      "width": 3.0,
+      "smoothing_sigma": 1.5,
+      "endpoint_boost": 3.0
+    },
+    "w3.0_s2.0_eb0.0": {
+      "correlation": 0.5430393328567849,
+      "scale_factor": 0.8140918881827693,
+      "rmse_normalized": 1.029308901732734,
+      "width": 3.0,
+      "smoothing_sigma": 2.0,
+      "endpoint_boost": 0.0
+    },
+    "w3.0_s2.0_eb0.5": {
+      "correlation": 0.5472232165922898,
+      "scale_factor": 0.8187034995572244,
+      "rmse_normalized": 1.027057457693974,
+      "width": 3.0,
+      "smoothing_sigma": 2.0,
+      "endpoint_boost": 0.5
+    },
+    "w3.0_s2.0_eb1.0": {
+      "correlation": 0.5505757967925605,
+      "scale_factor": 0.8206381567948566,
+      "rmse_normalized": 1.0249822329792497,
+      "width": 3.0,
+      "smoothing_sigma": 2.0,
+      "endpoint_boost": 1.0
+    },
+    "w3.0_s2.0_eb2.0": {
+      "correlation": 0.5554142041360453,
+      "scale_factor": 0.8173248955802807,
+      "rmse_normalized": 1.0213721307027295,
+      "width": 3.0,
+      "smoothing_sigma": 2.0,
+      "endpoint_boost": 2.0
+    },
+    "w3.0_s2.0_eb3.0": {
+      "correlation": 0.5585302689105608,
+      "scale_factor": 0.8059738074028223,
+      "rmse_normalized": 1.0184703599575895,
+      "width": 3.0,
+      "smoothing_sigma": 2.0,
+      "endpoint_boost": 3.0
+    },
+    "w4.0_s1.0_eb0.0": {
+      "correlation": 0.538328762485025,
+      "scale_factor": 0.5877011579749187,
+      "rmse_normalized": 1.026180481160877,
+      "width": 4.0,
+      "smoothing_sigma": 1.0,
+      "endpoint_boost": 0.0
+    },
+    "w4.0_s1.0_eb0.5": {
+      "correlation": 0.5411885455059022,
+      "scale_factor": 0.5895057486937908,
+      "rmse_normalized": 1.0246036133106913,
+      "width": 4.0,
+      "smoothing_sigma": 1.0,
+      "endpoint_boost": 0.5
+    },
+    "w4.0_s1.0_eb1.0": {
+      "correlation": 0.5436465743829394,
+      "scale_factor": 0.5903624021529204,
+      "rmse_normalized": 1.0231188434872653,
+      "width": 4.0,
+      "smoothing_sigma": 1.0,
+      "endpoint_boost": 1.0
+    },
+    "w4.0_s1.0_eb2.0": {
+      "correlation": 0.547574100784387,
+      "scale_factor": 0.5894464285988219,
+      "rmse_normalized": 1.0204297264935898,
+      "width": 4.0,
+      "smoothing_sigma": 1.0,
+      "endpoint_boost": 2.0
+    },
+    "w4.0_s1.0_eb3.0": {
+      "correlation": 0.55047910246199,
+      "scale_factor": 0.5854095757419788,
+      "rmse_normalized": 1.0181128523492633,
+      "width": 4.0,
+      "smoothing_sigma": 1.0,
+      "endpoint_boost": 3.0
+    },
+    "w4.0_s1.5_eb0.0": {
+      "correlation": 0.5428187508676003,
+      "scale_factor": 0.605477873116324,
+      "rmse_normalized": 1.0279360827485606,
+      "width": 4.0,
+      "smoothing_sigma": 1.5,
+      "endpoint_boost": 0.0
+    },
+    "w4.0_s1.5_eb0.5": {
+      "correlation": 0.5458634012951206,
+      "scale_factor": 0.6077960598622782,
+      "rmse_normalized": 1.0262793775036196,
+      "width": 4.0,
+      "smoothing_sigma": 1.5,
+      "endpoint_boost": 0.5
+    },
+    "w4.0_s1.5_eb1.0": {
+      "correlation": 0.5484528002012599,
+      "scale_factor": 0.609033318883422,
+      "rmse_normalized": 1.024719950611636,
+      "width": 4.0,
+      "smoothing_sigma": 1.5,
+      "endpoint_boost": 1.0
+    },
+    "w4.0_s1.5_eb2.0": {
+      "correlation": 0.5525257392178833,
+      "scale_factor": 0.6085123331359168,
+      "rmse_normalized": 1.021898759291421,
+      "width": 4.0,
+      "smoothing_sigma": 1.5,
+      "endpoint_boost": 2.0
+    },
+    "w4.0_s1.5_eb3.0": {
+      "correlation": 0.5554737903493777,
+      "scale_factor": 0.6044452412892525,
+      "rmse_normalized": 1.0194740643456173,
+      "width": 4.0,
+      "smoothing_sigma": 1.5,
+      "endpoint_boost": 3.0
+    },
+    "w4.0_s2.0_eb0.0": {
+      "correlation": 0.5459039590088952,
+      "scale_factor": 0.6222669901759241,
+      "rmse_normalized": 1.0308507585916318,
+      "width": 4.0,
+      "smoothing_sigma": 2.0,
+      "endpoint_boost": 0.0
+    },
+    "w4.0_s2.0_eb0.5": {
+      "correlation": 0.5491998524875701,
+      "scale_factor": 0.625393023034839,
+      "rmse_normalized": 1.029101557552648,
+      "width": 4.0,
+      "smoothing_sigma": 2.0,
+      "endpoint_boost": 0.5
+    },
+    "w4.0_s2.0_eb1.0": {
+      "correlation": 0.5519672980858422,
+      "scale_factor": 0.627261058768812,
+      "rmse_normalized": 1.027454168903525,
+      "width": 4.0,
+      "smoothing_sigma": 2.0,
+      "endpoint_boost": 1.0
+    },
+    "w4.0_s2.0_eb2.0": {
+      "correlation": 0.5562382959270892,
+      "scale_factor": 0.627512062695944,
+      "rmse_normalized": 1.024473493167173,
+      "width": 4.0,
+      "smoothing_sigma": 2.0,
+      "endpoint_boost": 2.0
+    },
+    "w4.0_s2.0_eb3.0": {
+      "correlation": 0.5592496540161404,
+      "scale_factor": 0.6236472914044017,
+      "rmse_normalized": 1.0219138411518838,
+      "width": 4.0,
+      "smoothing_sigma": 2.0,
+      "endpoint_boost": 3.0
+    }
+  },
+  "etap3_decision": "plateau_confirmed",
+  "etap3_best_variant": "w4.0_s2.0_eb3.0",
+  "etap3_best_correlation": 0.5592496540161404,
+  "best_variant": "thick_smoothed",
+  "best_correlation": 0.5313484715985372,
+  "threshold": 0.9,
+  "accepted": false
+}

@@ -1,0 +1,68 @@
+{
+  "curi_hyperparams": {
+    "log_sigma": 3.0,
+    "smooth_sigma": 2.0,
+    "normalize_per_pixel": true,
+    "sign": 1,
+    "use_postprocessing": false,
+    "post_relative_peak_threshold": 0.5,
+    "post_region_threshold_factor": 0.6,
+    "post_min_component_size": 15,
+    "post_max_component_size": 150,
+    "simple_threshold": 0.6,
+    "post_mode": "threshold"
+  },
+  "tikhonov_hyperparams": {
+    "lambda_": 0.0054017092708309785,
+    "target_cond": 100.0,
+    "sigma_max": 23.213769459532802,
+    "sigma_min": 0.2027282592060362,
+    "smooth_sigma": 0.5,
+    "sign": -1,
+    "val_iou": 0.018885297461015037
+  },
+  "bwtr_hyperparams": {
+    "block_size": 8,
+    "n_coefficients": 3,
+    "lambda_": 24.96403746686597,
+    "target_cond": 100.0,
+    "sign": 1,
+    "smooth_sigma": 1.0,
+    "symmetric": true,
+    "n_measurements": 210,
+    "n_unknowns": 192,
+    "overdetermined": true,
+    "cond_J_with_lambda": 22.328903431329476,
+    "use_postprocessing": false,
+    "simple_threshold": 0.5,
+    "post_mode": "threshold"
+  },
+  "bwtr_val_iou": 0.2677565939647049,
+  "test_results_md": "| Metoda | IoU | Dice | SSIM | MSE | Czas/pr\u00f3bka [ms] | N |\n|---|---|---|---|---|---|---|\n| CURI | 0.2395 | 0.3721 | 0.0162 | 0.1808 | 0.69 | 641 |\n| Tikhonow | 0.0187 | 0.0366 | -0.0005 | 0.3272 | 0.19 | 641 |\n| BWTR | 0.2445 | 0.3734 | 0.0172 | 0.1447 | 0.20 | 641 |\n",
+  "bwtr_vs_curi_delta": [
+    {
+      "klasa": "all",
+      "curi": 0.2395213844157504,
+      "bwtr": 0.24446968603234626,
+      "delta": 0.004948301616595846
+    },
+    {
+      "klasa": 1,
+      "curi": 0.17721786682618684,
+      "bwtr": 0.18918933811704067,
+      "delta": 0.011971471290853825
+    },
+    {
+      "klasa": 2,
+      "curi": 0.24843022214399366,
+      "bwtr": 0.259495981601186,
+      "delta": 0.01106575945719232
+    },
+    {
+      "klasa": 3,
+      "curi": 0.30501690828044453,
+      "bwtr": 0.2938579857689419,
+      "delta": -0.011158922511502634
+    }
+  ]
+}
