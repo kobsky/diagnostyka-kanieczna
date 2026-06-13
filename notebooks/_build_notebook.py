@@ -1,5 +1,5 @@
 """
-Generator notebooka eksperymenty.ipynb (Faza 5.1).
+Generator notebooka eksperymenty.ipynb.
 
 Pisany jako skrypt, by można było odtworzyć notebook deterministycznie
 i utrzymywać razem z kodem (kontroler wersji widzi diff w skrypcie, nie w JSON).
@@ -7,6 +7,7 @@ Uruchom: python notebooks/_build_notebook.py
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import nbformat as nbf
@@ -38,12 +39,16 @@ Rekonstrukcja tomogramów ultradźwiękowych z zaszumionych pomiarów ToF
 trzech metod klasycznych: **CURI** (baseline, Wykład 2), **Tikhonow bezpośredni**
 (negative baseline) i **BWTR** (metoda główna, Wykład 3 — autorska metoda
 prowadzącego, kompresja DCT blokowa + regularyzacja Tikhonowa w przestrzeni
-współczynników). Notebook prezentuje pełen pipeline: ładowanie i preprocessing
-danych, kalibrację geometrii sondy (MDS), trzy implementacje, cztery ablacje
-BWTR i ostateczną ewaluację na zbiorze testowym 641 próbek.
+współczynników) oraz czwartej metody — **MLP** (sieć gęsta uczona nadzorowanie
+mapowania Δm→obraz, §13). Notebook prezentuje pełen pipeline: ładowanie
+i preprocessing danych, kalibrację geometrii sondy (MDS), cztery implementacje,
+ablacje BWTR i MLP oraz ostateczną ewaluację na zbiorze testowym 641 próbek.
 
-**Kluczowe wyniki** (przedstawione w sekcji §10):
-- BWTR IoU 0.244 vs CURI 0.240 vs Tikhonow 0.019 (Dummy 0.013)
+**Kluczowe wyniki** (przedstawione w sekcjach §10 i §13):
+- MLP IoU 0.973 (próbki z wtrąceniami) — wykorzystuje prior kształtu z danych,
+  redukując problem do detekcji + lokalizacji; Wilcoxon vs BWTR p≈8·10⁻⁹⁸
+- BWTR IoU 0.244 vs CURI 0.240 vs Tikhonow 0.019 (Dummy 0.013) — metody
+  klasyczne rozwiązują pełny problem odwrotny bez założeń o kształcie
 - BWTR pobił CURI w klasie 1 i 2 fantomów, CURI minimalnie wygrywa w klasie 3
 - Forward model plateauje na korelacji 0.53 (uzasadnione fizycznie — reżim
   bliskiego pola: λ_fali ≈ 4·d_fantomu)"""))
@@ -77,6 +82,7 @@ from ust_toolbox.physics.sensitivity_matrix import (
 from ust_toolbox.reconstructors.curi import CURIReconstructor
 from ust_toolbox.reconstructors.tikhonov import TikhonovReconstructor
 from ust_toolbox.reconstructors.bwtr import BWTRReconstructor
+from ust_toolbox.reconstructors.neural import MLPReconstructor
 from ust_toolbox.reconstructors.bwtr_dct import (
     dct_block_compress, dct_block_decompress,
     build_compression_matrix, build_decompression_matrix,
@@ -88,6 +94,7 @@ from ust_toolbox.evaluation.benchmark import run_benchmark, benchmark_summary_ta
 FORCE_RECOMPUTE = False  # ustaw True, by przeliczyć wszystko od zera (~25 min)
 DATA_DIR = Path("../data")
 EXPERIMENTS_DIR = Path("../experiments")
+NEURAL_DIR = EXPERIMENTS_DIR / "neural"  # cache metody sieciowej MLP (§10, §13)
 RANDOM_STATE = 42
 
 plt.rcParams["figure.dpi"] = 100
@@ -113,28 +120,23 @@ odtworzyć obraz 64×64 (4096 niewiadomych). Stosunek: **20× niedookreślenie**
 
 ### 1.2 Mapa drogowa notebooka
 
-| Sekcja | Zawartość |
-|---|---|
-| §2-3 | Dane (4272 próbek), preprocessing, m_NULL |
-| §4 | Model fizyczny — macierz wrażliwości S, kalibracja MDS, plateau 0.53 |
-| §5 | Splity, metryki, sanity baseline (Dummy) |
-| §6 | **CURI** — backprojekcja + LoG + smoothing |
-| §7 | **Tikhonow bezpośredni** — negative result, motywacja BWTR |
-| §8 | **BWTR** — kompresja DCT + Tichonow w przestrzeni współczynników |
-| §9 | 4 ablacje BWTR (n_coef, block_size, smoothing, symetria) |
-| §10 | Główne porównanie na zbiorze testowym |
-| §11 | Podsumowanie |"""))
+__TOC_PLACEHOLDER__"""))
 
 CELLS.append(md(r"""### 1.3 Cele projektu
 
-1. **Implementacja od zera** trzech metod rekonstrukcji bez korzystania z gotowych
-   bibliotek inwersyjnych (ASTRA, EIDORS, TIGRE) — zgodnie z duchem kursu.
-2. **Uczciwe porównanie** trzech metod na tych samych splitach i tych samych
-   macierzach S (jeden plik `chosen_S_config.json` — jedno źródło prawdy).
+1. **Implementacja od zera** trzech metod klasycznych bez korzystania z gotowych
+   bibliotek inwersyjnych (ASTRA, EIDORS, TIGRE) — zgodnie z duchem kursu — oraz
+   czwartej metody sieciowej (MLP) jako rozszerzenia porównawczego.
+2. **Uczciwe porównanie** czterech metod na tych samych splitach i tych samych
+   macierzach S (jeden plik `chosen_S_config.json` — jedno źródło prawdy); MLP
+   strojony wyłącznie na walidacji, oceniany na tym samym teście co reszta.
 3. **Identyfikacja mocnych i słabych stron** każdej metody. Tikhonow celowo
-   zostawiony jako *negative result*, by pokazać dlaczego BWTR jest potrzebny."""))
+   zostawiony jako *negative result*, by pokazać dlaczego BWTR jest potrzebny;
+   MLP pokazuje, ile daje uczenie nadzorowane przy regularnej strukturze danych."""))
 
 # ====================================================================== §2
+CELLS.append(md(r"""## §2. Dane: wczytanie i eksploracja"""))
+
 CELLS.append(code(r"""# §2.1 Wczytanie datasetu.
 dataset = USTDataset(data_dir=DATA_DIR)
 s = dataset.summary()
@@ -240,6 +242,8 @@ plt.show()
 print(f"Liczba outlierów (>300 ms) w surowych: {int((raw_vals > 300).sum())}")"""))
 
 # ====================================================================== §3
+CELLS.append(md(r"""## §3. Preprocessing i pomiar referencyjny m_NULL"""))
+
 CELLS.append(code(r"""# §3.1 Preprocessing — już wykonany w §2.6 jako `M_clean`.
 print(f"M_clean.shape = {M_clean.shape}")
 print(f"Zakres po preprocessingu: [{M_clean.min():.1f}, {M_clean.max():.1f}] ms")"""))
@@ -450,6 +454,8 @@ plt.tight_layout()
 plt.show()"""))
 
 # ====================================================================== §5
+CELLS.append(md(r"""## §5. Podział danych, metryki i baseline kontrolny"""))
+
 CELLS.append(code(r"""# §5.1 Stratyfikowany split (zachowuje proporcje klas).
 train_idx, val_idx, test_idx = stratified_split(
     dataset.n_phantoms, train_ratio=0.7, val_ratio=0.15, test_ratio=0.15,
@@ -1000,20 +1006,22 @@ optymalna** dla naszej rozdzielczości 64×64."""))
 CELLS.append(md(r"""## §10. Główne porównanie na zbiorze testowym
 
 Do tej pory korzystaliśmy wyłącznie z walidacji do strojenia. **Pierwsze
-spojrzenie na test split** — zachowując czystość ewaluacji."""))
+spojrzenie na test split** — zachowując czystość ewaluacji. Porównujemy
+**pięć metod**: Dummy (dolna granica), trzy klasyczne (CURI, Tikhonow, BWTR)
+oraz **MLP** — metodę sieciową, której pełny opis (architektura, ablacje,
+weryfikacja uczciwości) znajduje się w §13. MLP był strojony wyłącznie na
+walidacji i dotyka testu dokładnie raz — w tym benchmarku, razem z resztą."""))
 
-CELLS.append(code(r"""# §10.2 Pełny benchmark na test split.
-benchmark_csv = EXPERIMENTS_DIR / "phase4_benchmark.csv"
+CELLS.append(code(r"""# §10.2 Pełny benchmark 5 metod na test split (z cache).
+benchmark_csv = NEURAL_DIR / "benchmark_test_5methods.csv"
+mlp = MLPReconstructor.load(NEURAL_DIR / "mlp_final.pt")  # finalny model z §13
 if benchmark_csv.exists() and not FORCE_RECOMPUTE:
     df_results = pd.read_csv(benchmark_csv)
-    # Dodaj Dummy do porównania.
-    df_dummy = dummy_results.copy()
-    df_dummy["method"] = "Dummy"
-    df_results = pd.concat([df_dummy, df_results], ignore_index=True)
     print("Wyniki z cache'a:", benchmark_csv.name)
 else:
     df_results = run_benchmark(
-        {"Dummy": dummy, "CURI": curi, "Tikhonow": tikhonov, "BWTR": bwtr},
+        {"Dummy": dummy, "CURI": curi, "Tikhonow": tikhonov, "BWTR": bwtr,
+         "MLP": mlp},
         M_clean[test_idx], dataset.masks[test_idx], dataset.n_phantoms[test_idx],
         per_class=True, verbose=True,
     )
@@ -1027,23 +1035,51 @@ df_all = df_results[df_results.n_phantoms_class == "all"][
 ].copy().round(4)
 df_all"""))
 
-CELLS.append(code(r"""# §10.4 Kluczowy wykres: IoU per klasa × metoda.
-classes = [1, 2, 3]
-methods = ["Dummy", "Tikhonow", "CURI", "BWTR"]
-colors = ["lightgray", "tab:red", "tab:blue", "tab:orange"]
-width_bar = 0.2
+CELLS.append(md(r"""### 10.3a Asymetria pustych próbek — czemu agregat „all" jest mylący
 
-fig, ax = plt.subplots(figsize=(11, 6))
-x = np.arange(len(classes))
-for i, m in enumerate(methods):
-    vals = []
-    for c in classes:
-        row = df_results[(df_results.method == m) & (df_results.n_phantoms_class.astype(str) == str(c))]
-        vals.append(float(row["iou"].iloc[0]) if len(row) else 0)
-    ax.bar(x + (i - 1.5) * width_bar, vals, width_bar, label=m, color=colors[i])
-ax.set_xticks(x); ax.set_xticklabels([f"{c} fantom{'ów' if c>1 else ''}" for c in classes])
-ax.set_ylabel("IoU"); ax.set_title("IoU per metoda × liczba fantomów (test split)")
-ax.legend()
+Na 54 pustych próbkach testowych (klasa 0) MLP poprawnie przewiduje pustkę
+(IoU=1.0 z konwencji pustego union), a metody klasyczne zawsze coś rysują
+(IoU=0.0). Średnia „all" premiuje więc MLP za przypadki trywialne, a karze
+klasyczne. **Uczciwszym agregatem jest średnia po próbkach z wtrąceniami**
+(n=587) — raportujemy oba. Dodatkowo ICC (korelacja Pearsona pikseli) i RIE
+(względny błąd L2) pozwalają zestawić wyniki z literaturą."""))
+
+CELLS.append(code(r"""# §10.3b Agregat na próbkach z wtrąceniami + ICC/RIE (z cache Fazy B).
+df_extra = pd.read_csv(NEURAL_DIR / "benchmark_test_extra_metrics.csv")
+df_extra.columns = ["metoda", "IoU (z wtrąceniami)", "ICC (all)", "RIE (z wtrąceniami)"]
+df_extra.round(4)"""))
+
+CELLS.append(code(r"""# §10.4 Kluczowy wykres: IoU per klasa × metoda (5 metod).
+methods5 = ["Dummy", "Tikhonow", "CURI", "BWTR", "MLP"]
+colors5 = {"Dummy": "tab:gray", "Tikhonow": "tab:red", "CURI": "tab:orange",
+           "BWTR": "tab:blue", "MLP": "tab:green"}
+
+fig, axes = plt.subplots(1, 2, figsize=(13, 4.8), width_ratios=[1, 1.5])
+ax = axes[0]
+vals_poz = df_extra.set_index("metoda")["IoU (z wtrąceniami)"].loc[methods5]
+bars = ax.barh(methods5, vals_poz, color=[colors5[m] for m in methods5], alpha=0.9)
+for b, v in zip(bars, vals_poz):
+    ax.text(v + 0.012, b.get_y() + b.get_height() / 2, f"{v:.3f}", va="center", fontsize=9)
+ax.set_xlim(0, 1.09)
+ax.set_xlabel("IoU (próbki z wtrąceniami)")
+ax.set_title("(a) Agregat — próbki z wtrąceniami (n=587)")
+
+ax = axes[1]
+classes_all = ["0", "1", "2", "3"]
+n_per_class = [54, 11, 426, 150]
+width_bar = 0.16
+x = np.arange(len(classes_all))
+for i, m in enumerate(methods5):
+    vals = [float(df_results[(df_results.method == m)
+                             & (df_results.n_phantoms_class.astype(str) == c)]["iou"].iloc[0])
+            for c in classes_all]
+    ax.bar(x + (i - 2) * width_bar, vals, width_bar, label=m, color=colors5[m], alpha=0.9)
+ax.set_xticks(x)
+ax.set_xticklabels([f"klasa {c}\n(n={n})" for c, n in zip(classes_all, n_per_class)])
+ax.set_ylabel("IoU")
+ax.set_title("(b) Per klasa (na klasie 0 metody klasyczne mają IoU=0)")
+ax.legend(fontsize=8.5, ncol=2)
+fig.suptitle("Porównanie metod rekonstrukcji — IoU na zbiorze testowym (641 próbek)")
 plt.tight_layout()
 plt.show()"""))
 
@@ -1058,7 +1094,22 @@ for klasa in ["all", "1", "2", "3"]:
     deltas.append({"klasa": klasa, "CURI": ci, "BWTR": bi, "delta": bi - ci, "winner": "BWTR" if bi > ci else "CURI"})
 pd.DataFrame(deltas).round(4)"""))
 
-CELLS.append(code(r"""# §10.6 Galeria porównawcza (5 kolumn: GT | CURI seg | Tikhonow raw | BWTR raw | BWTR seg).
+CELLS.append(code(r"""# §10.5a Wilcoxon MLP vs BWTR / CURI (sparowany, IoU per próbka, z cache Fazy B).
+_bench = json.loads((NEURAL_DIR / "benchmark_test_5methods.json").read_text(encoding="utf-8"))
+pd.DataFrame([
+    {"para": k.replace("_", " "), "n par": v["n_pairs"],
+     "mediana Δ(IoU)": round(v["median_diff"], 3),
+     "MLP lepszy / gorszy": f'{v["mlp_better_count"]} / {v["opponent_better_count"]}',
+     "p-value": f'{v["p_value"]:.2e}'}
+    for k, v in _bench["wilcoxon"].items()
+])"""))
+
+CELLS.append(md(r"""Przewaga MLP nad najlepszą metodą klasyczną jest istotna na poziomie
+p≈10⁻⁹⁷ — przy 587 sparowanych próbkach MLP wygrywa na 586 (jedyny wyjątek to
+opisany w §13.5 całkowity miss w klasie 1). Mediana różnicy IoU wynosi 0.72 —
+to nie jest różnica strojenia, tylko klasy podejścia (dyskusja: §13.7)."""))
+
+CELLS.append(code(r"""# §10.6 Galeria porównawcza (6 kolumn: GT | CURI seg | Tikhonow raw | BWTR raw | BWTR seg | MLP seg).
 rng = np.random.default_rng(0)
 picks_test = (
     list(rng.choice(test_idx[dataset.n_phantoms[test_idx] == 1], 2, replace=False))
@@ -1071,9 +1122,10 @@ curi_seg = curi.predict_batch(M_pick, mode="segmented")
 tikh_raw = tikhonov.predict_batch(M_pick, mode="raw")
 bwtr_raw = bwtr.predict_batch(M_pick, mode="raw")
 bwtr_seg = bwtr.predict_batch(M_pick, mode="segmented")
+mlp_seg = mlp.predict_batch(M_pick, mode="segmented")
 
-fig, axes = plt.subplots(8, 5, figsize=(14, 22))
-titles = ["GT", "CURI seg", "Tikhonow raw", "BWTR raw", "BWTR seg"]
+fig, axes = plt.subplots(8, 6, figsize=(16, 22))
+titles = ["GT", "CURI seg", "Tikhonow raw", "BWTR raw", "BWTR seg", "MLP seg"]
 for c, t in enumerate(titles):
     axes[0, c].set_title(t, fontsize=12)
 for r, idx in enumerate(picks_test):
@@ -1090,9 +1142,13 @@ for r, idx in enumerate(picks_test):
     axes[r, 4].imshow(bwtr_seg[r], cmap='gray', vmin=0, vmax=1)
     axes[r, 4].text(2, 60, f"IoU={iou_b:.3f}", color='lime', fontsize=10,
                     bbox=dict(facecolor='black', alpha=0.6))
-    for c in range(5):
+    iou_m = iou(masks_pick[r], mlp_seg[r])
+    axes[r, 5].imshow(mlp_seg[r], cmap='gray', vmin=0, vmax=1)
+    axes[r, 5].text(2, 60, f"IoU={iou_m:.3f}", color='lime', fontsize=10,
+                    bbox=dict(facecolor='black', alpha=0.6))
+    for c in range(6):
         axes[r, c].set_xticks([]); axes[r, c].set_yticks([])
-fig.suptitle("Galeria porównawcza: CURI / Tikhonow / BWTR (test split)", y=1.001)
+fig.suptitle("Galeria porównawcza: CURI / Tikhonow / BWTR / MLP (test split)", y=1.001)
 plt.tight_layout()
 plt.show()"""))
 
@@ -1124,22 +1180,26 @@ plt.show()"""))
 
 CELLS.append(md(r"""### 10.8 Interpretacja głównych wyników
 
-**Trzy ranking-y per metryka**:
+**Rankingi per metryka** (test, 641 próbek):
 
-| Metryka | 1. miejsce | 2. miejsce | 3. miejsce | Dummy |
+| Metryka | 1. miejsce | najlepsza klasyczna | 3. klasyczna | Dummy |
 |---|---|---|---|---|
-| IoU (all) | **BWTR 0.244** | CURI 0.240 | Tikhonow 0.019 | 0.013 |
-| MSE (all, ↓) | **BWTR 0.145** | CURI 0.181 | Tikhonow 0.327 | 0.068 |
-| phantom_err klasa 1 (↓) | **CURI 2.33** | BWTR 4.42 | Tikhonow 17.7 | 21.6 |
-| IoU klasa 1 | **BWTR 0.189** | CURI 0.177 | Tikhonow 0.009 | 0.013 |
-| IoU klasa 3 | **CURI 0.305** | BWTR 0.294 | Tikhonow 0.027 | 0.013 |
+| IoU (z wtrąceniami) | **MLP 0.973** | BWTR 0.267 | CURI 0.262 | 0.015 |
+| MSE (all, ↓) | **MLP 0.0007** | BWTR 0.145 | CURI 0.181 | 0.068 |
+| ICC | **MLP 0.984** | BWTR 0.484 | CURI 0.406 | −0.001 |
+| RIE (z wtrąceniami, ↓) | **MLP 0.118** | BWTR 2.47 | CURI 2.84 | 1.81 |
+| phantom_err (↓) | **MLP 0.13 px** | BWTR 6.75 px | CURI 6.96 px | 21.6 px |
 
 **Wnioski**:
-- **BWTR i CURI mają różne profile błędu** — nie konkurują, uzupełniają się
-- BWTR wygrywa w **jakości obrazu** (MSE -20%) i **trudnych przypadkach** (klasa 1)
-- CURI wygrywa w **precyzyjnej lokalizacji** (centroidy bardzo dokładne)
-- Tikhonow bezpośredni przegrywa wszędzie — zgodnie z teorią (problem niedookreślony)
-- **Dummy 0.013 jest dolną granicą** — wszystkie 3 metody klasyczne ją biją wielokrotnie"""))
+- **MLP gra w innej lidze** — ale i w innej grze: wykorzystuje prior kształtu
+  wyuczony z danych (wszystkie fantomy to dyski ~40 px), redukując problem do
+  detekcji + lokalizacji. Metody klasyczne rekonstruują dowolny obraz 4096
+  pikseli z 210 pomiarów, bez założeń o kształcie (pełna dyskusja: §13.5, §13.7)
+- Wśród klasycznych: **BWTR i CURI mają różne profile błędu** — BWTR wygrywa
+  w jakości obrazu (MSE −20%) i klasach 1–2, CURI w lokalizacji i klasie 3
+- Tikhonow bezpośredni przegrywa wszędzie — zgodnie z teorią (problem
+  niedookreślony); to negative result motywujący kompresję BWTR
+- **Dummy 0.013–0.015 jest dolną granicą** — wszystkie realne metody ją biją"""))
 
 # ====================================================================== §11
 CELLS.append(md(r"""## §11. Podsumowanie
@@ -1153,11 +1213,13 @@ CELLS.append(md(r"""## §11. Podsumowanie
 | Geometria | 21 czujników, okręg, kalibracja przez MDS na m_NULL |
 | Macierz wrażliwości | S ∈ ℝ²¹⁰ˣ⁴⁰⁹⁶ (`chosen_S_config.json`) |
 | Forward correlation | 0.53 (plateau, uzasadnione fizycznie) |
-| Testów jednostkowych | **91 passed** |
-| Najlepszy IoU (test, all) | **BWTR 0.244** |
-| Najlepszy IoU (test, klasa 1) | **BWTR 0.189** |
-| Najlepszy MSE (test) | **BWTR 0.145** (-20% vs CURI) |
-| Najlepsza lokalizacja (klasa 1) | **CURI 2.33 px** |"""))
+| Testów jednostkowych | **119 passed** |
+| Najlepszy IoU (test, z wtrąceniami) | **MLP 0.973** (Wilcoxon vs BWTR p≈8·10⁻⁹⁸) |
+| Najlepsza metoda klasyczna (IoU, all) | **BWTR 0.244** |
+| Najlepszy IoU klasyczny (klasa 1) | **BWTR 0.189** |
+| Najlepszy MSE klasyczny (test) | **BWTR 0.145** (-20% vs CURI) |
+| Najlepsza lokalizacja klasyczna (klasa 1) | **CURI 2.33 px** |
+| MLP — model | 4.83M parametrów, trening 234 s (raz), inferencja 0.10 ms/próbkę |"""))
 
 CELLS.append(code(r"""# §11.2 Finalna tabela do raportu PDF.
 final = df_results[df_results.n_phantoms_class == "all"][
@@ -1173,38 +1235,536 @@ CELLS.append(md(r"""### 11.3 Wnioski merytoryczne
 2. **Tikhonow bezpośredni nie radzi sobie** z problemem niedookreślonym
    (210 vs 4096 niewiadomych). To uzasadnia istnienie BWTR — kompresja DCT
    zamienia problem na nadokreślony (210 vs 192).
-3. **Cztery ablacje** udokumentowały decyzje konfiguracyjne. Dwie z nich
-   (n_coefficients=6, block_size=4) sugerują że konfiguracja Wykładu 3 nie
-   jest optymalna dla rozdzielczości 64×64 — różnice ~+0.01 IoU.
+3. **Ablacje** (BWTR: §9, MLP: §13.3) udokumentowały decyzje konfiguracyjne.
+   Dwie ablacje BWTR (n_coefficients=6, block_size=4) sugerują, że konfiguracja
+   Wykładu 3 nie jest optymalna dla rozdzielczości 64×64 — różnice ~+0.01 IoU.
 4. **Forward correlation plateau 0.53** to istotne ograniczenie fizyczne
-   (λ_fali ≈ 4·d_fantomu, reżim bliskiego pola, dyfrakcja). Klasyczne metody
-   są na granicy fizycznej wykonalności — to motywuje sieci neuronowe w
-   Projektach 2 i 3.
-5. **Postprocessing wygrał z adaptive segmentation w CURI** — niespodziewanie,
+   (λ_fali ≈ 4·d_fantomu, reżim bliskiego pola, dyfrakcja) dla metod opartych
+   o liniowy model promieniowy. MLP omija to ograniczenie, ucząc się mapowania
+   bezpośrednio z danych — bez jawnego modelu fizycznego.
+5. **Metody klasyczne i sieciowa rozwiązują różne wersje problemu.** Klasyczne:
+   pełny problem odwrotny bez założeń o obrazie — limit ~0.245 IoU jest blisko
+   granicy fizycznej wykonalności. MLP: wykorzystuje prior z rozkładu danych
+   (zwarte dyski ~40 px), redukując zadanie do detekcji + lokalizacji — 0.973
+   IoU. Kompromis: ogólność i interpretowalność vs moc uczenia z danych przy
+   regularnej strukturze obiektów. Dla diagnostyki przemysłowej: gdy struktura
+   wtrąceń jest regularna i dostępne są dane treningowe, uczenie nadzorowane
+   wygrywa drastycznie; gdy nie — klasyczne są bezpieczniejsze, bo bez założeń.
+6. **Postprocessing wygrał z adaptive segmentation w CURI** — niespodziewanie,
    ale tuning sam wybrał. Lekcja: pozwalać tunningowi wybierać między prostym
    a złożonym podejściem."""))
 
-CELLS.append(md(r"""### 11.4 Dalsze prace
+# ====================================================================== §12
+CELLS.append(md(r"""## §12. Analizy uzupełniające (po audycie)
 
-Krótka lista co warto byłoby zrobić w rozszerzeniu projektu:
-- **Sieci neuronowe** jako postprocessing (U-Net naprawiający rozmycie chmur CURI/BWTR)
-- **Inne bazy ortogonalne** (wavelet, Curvelet) zamiast DCT — wavelets lepiej
-  zachowują krawędzie niż DCT (znane z JPEG2000)
-- **Niezamienność macierzy pomiarowej** jako sygnał diagnostyczny (asymetria 2 ms
-  → metryka jakości elektroniki)
-- **Aktywne sterowanie kompresją**: zamiast stałych n_coefficients dla wszystkich
-  bloków, adaptywnie zwiększać liczbę współczynników tam, gdzie sygnał jest silny
+Sekcja domyka pytania metodyczne podniesione w audycie. Wszystkie wyniki
+pochodzą z `experiments/extra_analyses.py`, który odtwarza predykcje na zbiorze
+testowym z **zamrożonych** hiperparametrów (`phase4_summary.json`) i liczy
+dodatkowe analizy. m_NULL estymowane jest wyłącznie z klasy 0 zbioru
+treningowego (brak data leakage). Tu jedynie wczytujemy i wizualizujemy wyniki."""))
+
+CELLS.append(code(r"""# §12.0 Wczytanie wyników analiz uzupełniających (regeneracja, jeśli brak).
+import runpy
+from IPython.display import Image, display
+
+_ex_json = EXPERIMENTS_DIR / "extra_analyses.json"
+if not _ex_json.exists() or FORCE_RECOMPUTE:
+    runpy.run_path(str(EXPERIMENTS_DIR / "extra_analyses.py"), run_name="__main__")
+EX = json.loads(_ex_json.read_text(encoding="utf-8"))
+print("Sanity IoU (test, all):", EX["meta"]["iou_sanity_check"])
+print("Źródło m_NULL:", EX["meta"]["m_null_source"])"""))
+
+CELLS.append(md(r"""### 12.1 Istotność statystyczna przewagi BWTR — test Wilcoxona
+
+Różnica średnich IoU (0,005) jest mała; sparowany test Wilcoxona na IoU
+per próbka rozstrzyga, czy przewaga jest systematyczna, czy mieści się w szumie.
+Klasę 0 (brak fantomów, IoU=0 dla obu metod) wykluczamy."""))
+
+CELLS.append(code(r"""# §12.1 Tabela testu Wilcoxona BWTR vs CURI (ogólnie + per klasa).
+_rows = []
+for key, v in EX["wilcoxon_bwtr_vs_curi"].items():
+    _rows.append({
+        "grupa": key, "n": v["n"],
+        "mediana Δ(IoU)": round(v["median_diff"], 4),
+        "BWTR>/=/<CURI": f'{v["bwtr_wins"]}/{v["ties"]}/{v["curi_wins"]}',
+        "p-value": None if v["p_value"] is None else round(v["p_value"], 4),
+    })
+df_wil = pd.DataFrame(_rows)
+display(df_wil)
+_p = EX["wilcoxon_bwtr_vs_curi"]["all_phantom_classes"]["p_value"]
+print(f"Wniosek: przy p={_p:.3f} > 0,05 brak podstaw do uznania ogólnej przewagi BWTR")
+print("nad CURI w IoU za istotną statystycznie — różnica mieści się w wariancji.")"""))
+
+CELLS.append(md(r"""### 12.2 Detekcja liczby fantomów — macierz pomyłek
+
+Praktyczna miara użyteczności: ile obiektów metoda widzi w sondzie. Liczbą
+fantomów jest liczba komponentów spójnych maski (≥ próg px). Próg dobrano na
+walidacji, maksymalizując średnią trafność detekcji liczby."""))
+
+CELLS.append(code(r"""# §12.2 Macierz pomyłek liczby fantomów (próg z walidacji).
+_conf = EX["phantom_count_confusion"]
+print(f"Próg minimalnego komponentu (z walidacji): {_conf['min_size_px']} px")
+for m in ("CURI", "BWTR", "Tikhonow"):
+    print(f"  {m}: trafność detekcji liczby = {_conf['methods'][m]['count_accuracy']:.3f}")
+display(Image(filename=str(EXPERIMENTS_DIR / "extra_confusion.png")))"""))
+
+CELLS.append(md(r"""### 12.3 Entropia rekonstrukcji
+
+Entropia Shannona histogramu wartości pikseli mierzy „rozproszenie" rekonstrukcji
+ciągłej. Maski referencyjne są niemal binarne (entropia bliska 0); wszystkie
+rekonstrukcje rozkładają masę na wiele poziomów (entropia rzędu kilku bitów)."""))
+
+CELLS.append(code(r"""# §12.3 Entropia rekonstrukcji ciągłej vs maski referencyjne.
+_ent = EX["image_entropy_bits"]
+for m in ("CURI", "Tikhonow", "BWTR", "GT"):
+    print(f"  {m:9s}: {_ent[m]['mean']:.3f} ± {_ent[m]['std']:.3f} bita")
+display(Image(filename=str(EXPERIMENTS_DIR / "extra_entropy.png")))"""))
+
+CELLS.append(md(r"""### 12.4 Czasy rekonstrukcji
+
+Aspekt wdrożeniowy: czy metody nadają się do monitorowania procesu w czasie
+zbliżonym do rzeczywistego. Pomiar czasu `predict()` na pojedynczej próbce
+(po rozgrzewce, uśrednione po 100 próbkach testowych, CPU)."""))
+
+CELLS.append(code(r"""# §12.4 Tabela czasów rekonstrukcji.
+_t = EX["reconstruction_timing"]
+df_time = pd.DataFrame([
+    {"metoda": m, "ms/próbkę (śr.)": round(_t[m]["ms_per_sample_mean"], 3),
+     "ms/próbkę (std)": round(_t[m]["ms_per_sample_std"], 3),
+     "N": _t[m]["n_samples"]}
+    for m in ("CURI", "Tikhonow", "BWTR")
+])
+display(df_time)
+print("Wszystkie metody < 2 ms/próbkę — reżim odpowiedni dla monitorowania w czasie rzeczywistym.")"""))
+
+CELLS.append(md(r"""### 12.5 Krzywa L doboru λ (BWTR)
+
+Klasyczna wizualizacja kompromisu regularyzacji: norma rozwiązania ‖b‖₂ wobec
+normy residuum ‖J·b − Δm‖₂ dla siatki λ. Pokazuje, że λ finalne leży w sensownym
+regionie krzywej, niezależnie od kryterium uwarunkowania użytego do inicjalizacji."""))
+
+CELLS.append(code(r"""# §12.5 Krzywa L — położenie λ finalnego.
+_lc = EX["l_curve_bwtr"]
+print(f"λ finalne = {_lc['lambda_final']:.2f}")
+print(f"Szacowane kolano krzywej ≈ λ = {_lc['knee_lambda_estimate']:.2f}")
+print(f"λ finalne w sąsiedztwie kolana (ten sam rząd wielkości): {_lc['final_near_knee']}")
+display(Image(filename=str(EXPERIMENTS_DIR / "extra_lcurve.png")))"""))
+
+CELLS.append(md(r"""### 12.6 Weryfikacja braku data leakage w m_NULL
+
+Pomiar referencyjny m_NULL w produkcyjnym potoku (`phase4_benchmark.py`,
+`extra_analyses.py`) estymowany jest **wyłącznie** z próbek klasy 0 zbioru
+treningowego — próbki walidacyjne i testowe nie wpływają na referencję, więc
+nie ma wycieku informacji z testu do kalibracji."""))
+
+# ====================================================================== §13
+CELLS.append(md(r"""## §13. Metoda sieciowa — MLP (uczenie nadzorowane)
+
+### 13.1 Wprowadzenie
+
+Metody klasyczne (§6–§8) rozwiązują problem odwrotny **jawnie**: budują model
+fizyczny (macierz wrażliwości S), a obraz odzyskują, odwracając układ równań
+z regularyzacją. MLP odwraca tę logikę — **uczy się mapowania Δm→obraz
+bezpośrednio z par (pomiar, maska)**, bez jawnego modelu fizycznego.
+
+Konsekwencja jest fundamentalna i uczciwie ją nazywamy: sieć gra w inną grę.
+Wszystkie fantomy w danych to zwarte dyski o polu ~40 px (§13.5), więc model
+nadzorowany może wyuczyć się **prioru kształtu** i zredukować zadanie z pełnej
+rekonstrukcji 4096 pikseli do **detekcji + lokalizacji** obiektów o znanej
+geometrii. Metody klasyczne tego prioru nie mają — rekonstruują dowolny obraz.
+Sekcja §13.5 dowodzi, że poza priorem kształtu model faktycznie odczytuje
+sygnał pomiarowy (a nie odtwarza zapamiętane wzorce), a §13.7 dyskutuje, co ten
+kompromis oznacza w praktyce.
+
+Protokół uczciwości: ten sam split 70/15/15 (rs=42) co metody klasyczne,
+normalizacja wejścia (z-score) liczona **wyłącznie na train**, strojenie tylko
+na walidacji, test dotknięty raz — w §10, razem ze wszystkimi metodami."""))
+
+CELLS.append(md(r"""### 13.2 Architektura
+
+Sieć gęsta wektor→obraz: wejściem jest 210 cech (górny trójkąt Δm = M − m_NULL
+po standardowym preprocessingu outlierów — ten sam pipeline co CURI/BWTR),
+wyjściem 4096 logitów pikseli obrazu 64×64.
+
+Kluczowe decyzje:
+- **z-score z train** — normalizacja z całości danych byłaby wyciekiem informacji;
+  parametry (μ, σ) są atrybutami modelu i są aplikowane do val/test,
+- **bias ostatniej warstwy = −4.0** — sigmoid(−4) ≈ 0.018 ≈ a priori gęstość
+  wtrąceń (1.99% pikseli train); bez tego pierwsze epoki marnują się na
+  sprowadzanie wyjścia z 0.5 do właściwej skali rzadkości,
+- **sigmoid + próg 0.30** — tryb `raw` zwraca mapę prawdopodobieństw [0,1],
+  tryb `segmented` binaryzuje progiem dobranym na walidacji (§13.3),
+- implementacja: `ust_toolbox/reconstructors/neural.py`, kontrakt
+  `BaseReconstructor` — sieć wpina się w benchmark §10 bez żadnych przeróbek."""))
+
+CELLS.append(code(r"""# §13.2a Schemat architektury MLP (programatyczny).
+from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
+
+fig, ax = plt.subplots(figsize=(13, 4.2))
+ax.set_xlim(0, 13); ax.set_ylim(0, 4.2)
+ax.axis("off")
+
+def _box(x, y, w, h, color, lines, fs=8.5):
+    ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.06",
+                                facecolor=color, edgecolor="black", lw=1.0, alpha=0.88))
+    ax.text(x + w / 2, y + h / 2, "\n".join(lines), ha="center", va="center", fontsize=fs)
+
+def _arrow(x0, x1, y):
+    ax.add_patch(FancyArrowPatch((x0, y), (x1, y), arrowstyle="-|>",
+                                 mutation_scale=16, lw=1.4, color="black"))
+
+_y0, _h = 1.25, 1.7
+_box(0.15, _y0, 1.65, _h, "#dbe9f6",
+     ["WEJŚCIE", "wektor Δm", "(górny trójkąt)", "210 cech", "z-score (μ,σ z train)"])
+_arrow(1.92, 2.42, _y0 + _h / 2)
+_box(2.45, _y0, 1.95, _h, "#cfe3cf",
+     ["Linear 210→512", "BatchNorm", "ReLU", "Dropout 0.3", "108 544 par."])
+_arrow(4.52, 5.02, _y0 + _h / 2)
+_box(5.05, _y0, 1.95, _h, "#cfe3cf",
+     ["Linear 512→1024", "BatchNorm", "ReLU", "Dropout 0.3", "527 360 par."])
+_arrow(7.12, 7.62, _y0 + _h / 2)
+_box(7.65, _y0, 1.95, _h, "#f6e3c5",
+     ["Linear 1024→4096", "(logity pikseli)", "bias init = −4.0", "4 198 400 par."])
+_arrow(9.72, 10.22, _y0 + _h / 2)
+ax.text(9.97, _y0 + _h / 2 + 0.34, "sigmoid", ha="center", fontsize=7.5, color="dimgray")
+_box(10.25, _y0 + 1.0, 2.45, 0.8, "#e8d8ef",
+     ["mapa prawdopodobieństw", "64×64 ∈ [0,1]  (tryb raw)"])
+_box(10.25, _y0 - 0.25, 2.45, 0.8, "#e8d8ef",
+     ["maska binarna 64×64", "(tryb segmented)"])
+ax.add_patch(FancyArrowPatch((11.475, _y0 + 0.93), (11.475, _y0 + 0.62),
+                             arrowstyle="-|>", mutation_scale=13, lw=1.2, color="black"))
+ax.text(11.62, _y0 + 0.775, "próg 0.30", fontsize=7.5, color="dimgray", va="center")
+ax.text(6.5, 3.85, "Architektura sieci MLP (wektor→obraz) — 4 834 816 parametrów",
+        ha="center", fontsize=12, fontweight="bold")
+ax.text(6.5, 0.32, "sigmoid(−4.0) ≈ 0.018 ≈ a priori gęstość wtrąceń (1.99% pikseli) — "
+        "inicjalizacja biasu wyjścia zapobiega startowi od predykcji 0.5",
+        ha="center", fontsize=8, style="italic", color="dimgray")
+plt.show()
+print("Hiperparametry finalnego modelu:", json.dumps(mlp.get_hyperparameters(), indent=2))"""))
+
+CELLS.append(md(r"""### 13.3 Dobór hiperparametrów (ablacje na walidacji)
+
+Każdy parametr ma uzasadnienie empiryczne — cztery ablacje (jedna zmienna naraz
+wokół konfiguracji startowej), potem jawna weryfikacja interakcji per-parametrowych
+optimów w kombinacji finalnej. Wszystko wyłącznie na walidacji.
+
+| Parametr | Finalnie | Uzasadnienie |
+|---|---|---|
+| learning rate | 3·10⁻⁴ | optimum ablacji (0.936 vs 0.920 dla 10⁻³); 10⁻² destabilizuje, 10⁻⁴ nie dotrenowuje w 150 epokach |
+| architektura | [512, 1024] (4.83M) | **płytsza > głębsza**: 0.974 vs 0.920 dla 9.04M; mapowanie Δm→pozycje dysków jest gładkie — głębokość przy 2990 próbkach utrudnia optymalizację |
+| pos_weight | 1.0 (czyste BCE) | **heurystyka z gęstości (49.2) obalona empirycznie**: ważenie klasy pozytywnej zawyża prawdopodobieństwa (próg kompensacyjny rośnie 0.20→0.95) i premiuje recall kosztem precision, a IoU karze FP i FN symetrycznie; bias −4.0 sam zapobiega utknięciu w tle |
+| dropout | 0.3 | trzy kandydatury kombinacji w paśmie 0.005 IoU (statystycznie nierozróżnialne) → wygrywa najmocniejsza regularyzacja (rozjazd 1.52 vs 2.23 bez dropoutu) |
+| próg segmentacji | 0.30 | maksimum IoU na walidacji; wybór niewrażliwy — płaskie plateau 0.10–0.40 |
+| weight_decay / batch / scheduler | 10⁻⁵ / 64 / StepLR(25, 0.5) | konfiguracja startowa; nie ablowane (drugorzędne przy early stoppingu) |
+
+Dwie niespodzianki wymagają podkreślenia: (1) **pos_weight=1** — standardowa
+heurystyka literaturowa „pos_weight = stosunek klas" nie przeniosła się na ten
+problem, bo kryterium docelowe (IoU) jest symetryczne względem typów błędów;
+(2) **płytkość > głębokość** — najlepsza architektura ma 2 warstwy ukryte,
+nie 4, i 1.9× mniej parametrów niż konfiguracja startowa."""))
+
+CELLS.append(code(r"""# §13.3a Wykresy ablacji (z cache CSV).
+_lr = pd.read_csv(NEURAL_DIR / "ablation_mlp_lr.csv")
+_dr = pd.read_csv(NEURAL_DIR / "ablation_mlp_dropout.csv")
+_ar = pd.read_csv(NEURAL_DIR / "ablation_mlp_architecture.csv")
+_pw = pd.read_csv(NEURAL_DIR / "ablation_mlp_pos_weight.csv")
+
+fig, axes = plt.subplots(2, 2, figsize=(12.5, 8.6))
+
+ax = axes[0, 0]
+ax.semilogx(_lr["lr"], _lr["iou_positives"], "o-", color="tab:blue")
+ax.scatter([3e-4], _lr.loc[_lr["lr"] == 3e-4, "iou_positives"], s=130,
+           facecolor="none", edgecolor="tab:green", lw=2.2, zorder=5, label="wybrane: 3·10⁻⁴")
+ax.set_xlabel("learning rate"); ax.set_ylabel("IoU (z wtrąceniami, val)")
+ax.set_title("(a) Learning rate"); ax.legend(fontsize=8.5)
+
+ax = axes[0, 1]
+_labels = ["[512,1024,\n2048,1024]\n9.04M", "[256,512,512]\n2.55M", "[512,1024]\n4.83M"]
+_x = np.arange(3)
+_bars = ax.bar(_x, _ar["iou_positives"], 0.55, color="tab:blue", alpha=0.85)
+_bars[2].set_color("tab:green")
+ax2 = ax.twinx()
+ax2.plot(_x, _ar["overfit_ratio"], "D--", color="tab:red", label="rozjazd val/train")
+ax2.set_ylabel("rozjazd val/train", color="tab:red")
+ax2.tick_params(axis="y", colors="tab:red"); ax2.grid(False)
+ax.set_xticks(_x); ax.set_xticklabels(_labels, fontsize=8)
+ax.set_ylim(0.85, 1.0); ax.set_ylabel("IoU (z wtrąceniami, val)")
+ax.set_title("(b) Architektura — płytsza [512,1024] wygrywa")
+ax2.legend(fontsize=8.5, loc="upper left")
+
+ax = axes[1, 0]
+_pwx = [1.0, 25.0, 49.22, 100.0]
+ax.plot(_pwx, _pw["iou_positives"], "o-", color="tab:blue")
+ax.scatter([1.0], [_pw["iou_positives"].iloc[0]], s=130, facecolor="none",
+           edgecolor="tab:green", lw=2.2, zorder=5, label="wybrane: 1.0")
+ax.axvline(49.22, color="tab:red", ls=":", lw=1.4)
+ax.text(49.22, _pw["iou_positives"].min() + 0.002,
+        " heurystyka z gęstości\n (49.2) — suboptymalna", fontsize=8, color="tab:red")
+ax.set_xlabel("pos_weight"); ax.set_ylabel("IoU (z wtrąceniami, val)")
+ax.set_title("(c) pos_weight — czyste BCE (1.0) najlepsze"); ax.legend(fontsize=8.5)
+
+ax = axes[1, 1]
+ax.plot(_dr["dropout"], _dr["iou_positives"], "o-", color="tab:blue", label="IoU")
+ax2 = ax.twinx()
+ax2.plot(_dr["dropout"], _dr["overfit_ratio"], "D--", color="tab:red", label="rozjazd val/train")
+ax2.set_ylabel("rozjazd val/train", color="tab:red")
+ax2.tick_params(axis="y", colors="tab:red"); ax2.grid(False)
+ax.set_xlabel("dropout"); ax.set_ylabel("IoU (z wtrąceniami, val)")
+ax.set_title("(d) Dropout — kompromis IoU vs przeuczenie")
+_h1, _l1 = ax.get_legend_handles_labels(); _h2, _l2 = ax2.get_legend_handles_labels()
+ax.legend(_h1 + _h2, _l1 + _l2, fontsize=8.5, loc="center right")
+
+fig.suptitle("Ablacje hiperparametrów MLP (walidacja; jedna zmienna naraz)")
+plt.tight_layout()
+plt.show()"""))
+
+CELLS.append(code(r"""# §13.3b Krzywa progu segmentacji (z cache).
+_thr = pd.read_csv(NEURAL_DIR / "ablation_mlp_threshold_curve.csv")
+fig, ax = plt.subplots(figsize=(7.5, 4.5))
+ax.plot(_thr["threshold"], _thr["iou_positives"], "o-", color="tab:blue")
+ax.axvspan(0.10, 0.40, color="tab:green", alpha=0.12, label="plateau 0.10–0.40")
+_best = _thr.loc[_thr["iou_positives"].idxmax()]
+ax.axvline(_best["threshold"], color="tab:green", ls="--",
+           label=f"wybrane: {_best['threshold']:.2f} (IoU={_best['iou_positives']:.3f})")
+ax.set_xlabel("Próg segmentacji"); ax.set_ylabel("IoU (z wtrąceniami, walidacja)")
+ax.set_title("Dobór progu segmentacji MLP — płaskie plateau, wybór niewrażliwy")
+ax.legend(fontsize=9)
+plt.tight_layout()
+plt.show()"""))
+
+CELLS.append(md(r"""### 13.4 Trening
+
+Adam (lr=3·10⁻⁴, weight_decay=10⁻⁵), batch 64, maks. 150 epok z early stoppingiem
+(patience=20) na stracie walidacyjnej liczonej **tylko na próbkach z wtrąceniami**
+— puste próbki Data0 są trywialne i dominując średnią maskowałyby moment, w którym
+sieć przestaje się poprawiać. Seed 42 (numpy + torch). Trening: 234 s na CPU,
+jednorazowy (model w cache `mlp_final.pt`)."""))
+
+CELLS.append(code(r"""# §13.4a Krzywe uczenia finalnego modelu (z cache historii).
+_hist = json.loads((NEURAL_DIR / "mlp_final_history.json").read_text(encoding="utf-8"))
+_train = np.array(_hist["train_loss"]); _val = np.array(_hist["val_loss"])
+_bestep = _hist["best_epoch"]; _ep = np.arange(len(_train))
+
+fig, axes = plt.subplots(1, 2, figsize=(12.5, 4.3))
+ax = axes[0]
+ax.plot(_ep, _train, label="strata treningowa (BCE)", color="tab:blue")
+ax.plot(_ep, _val, label="strata walidacyjna (próbki z wtrąceniami)", color="tab:orange")
+ax.axvline(_bestep, color="tab:green", ls="--", lw=1.2, label=f"najlepsza epoka ({_bestep})")
+ax.axvspan(_bestep, len(_train) - 1, color="gray", alpha=0.12)
+ax.text(0.985, 0.55, "okno\npatience=20\n(early stopping)", ha="right", va="center",
+        fontsize=8, color="dimgray", transform=ax.transAxes)
+ax.set_xlabel("Epoka"); ax.set_ylabel("Strata BCE"); ax.set_yscale("log")
+ax.set_title("Straty treningowa i walidacyjna"); ax.legend(fontsize=8.5)
+
+ax = axes[1]
+_ratio = _val / _train
+ax.plot(_ep, _ratio, color="tab:purple")
+ax.axvline(_bestep, color="tab:green", ls="--", lw=1.2, label=f"najlepsza epoka ({_bestep})")
+ax.axhline(_ratio[_bestep], color="tab:purple", ls=":", lw=1.0,
+           label=f"rozjazd w najlepszej epoce: {_ratio[_bestep]:.2f}")
+ax.set_xlabel("Epoka"); ax.set_ylabel("strata wal. / strata tren.")
+ax.set_title("Rozjazd train/val — kontrolowane przeuczenie")
+ax.legend(fontsize=8.5, loc="lower right")
+fig.suptitle("Przebieg uczenia finalnego modelu MLP")
+plt.tight_layout()
+plt.show()"""))
+
+CELLS.append(md(r"""### 13.5 Weryfikacja uczciwości
+
+Wynik 0.973 IoU na teście wymaga dowodu, że to **rekonstrukcja z sygnału,
+a nie zapamiętanie rozkładu wtrąceń**. Pięć linii dowodowych:
+
+1. **Brak przecieku danych**: tylko 1 z 588 unikalnych masek walidacyjnych
+   występuje też w train; wspólnych pomiarów — zero. Normalizacja i m_NULL
+   liczone wyłącznie z train.
+2. **Generalizacja val→test**: IoU 0.977 (val) → 0.973 (test) — spadek 0.004.
+   Model przeuczony pamięciowo zawaliłby się na nowych danych.
+3. **Per klasa — najrzadsza klasa najlepsza**: klasa 1 (77 próbek w całym
+   zbiorze) ma IoU 0.996 na walidacji — wyżej niż częsta klasa 2 (0.987)
+   i klasa 3 (0.945). Model „zgadujący typowe układy" zawaliłby się właśnie
+   na rzadkich. Trudność rośnie z liczbą fantomów (nakładanie śladów
+   w 210 pomiarach), nie z rzadkością klasy.
+4. **Test prioru (wejścia degeneracyjne, §13.5b)**: czyste m_NULL → predykcja
+   pusta; szum o amplitudzie Δm → pusta segmentacja; permutacja cech realnej
+   próbki (niszczy strukturę par czujników, zachowuje statystykę wartości) →
+   sygnał stłumiony; skalowanie sygnału ×0.5/×2 → identyczna rekonstrukcja
+   (model czyta wzorzec opóźnień, nie amplitudę — fizycznie poprawnie).
+5. **Prior kształtu nazwany wprost**: fantomy w GT to niemal identyczne dyski
+   (mediana pola 40 px, IQR 39–41). Sieć uczy się tego prioru — kształt
+   rysowanych obiektów jest zawsze dyskiem — ale **czy i gdzie** rysuje,
+   dyktuje sygnał. To legalna przewaga uczenia nadzorowanego, nie artefakt.
+
+Uczciwy rewers: na teście w klasie 1 (n=11) model ma 10 rekonstrukcji
+perfekcyjnych i **1 całkowity miss** (IoU=0 — dysk postawiony >7 px od celu),
+stąd średnia 0.909. Tryby porażki (§13.5a) to scalanie stykających się
+fantomów i przesunięcia 2–4 px — typowe dla detekcji, nie dla odtwarzania
+z pamięci."""))
+
+CELLS.append(code(r"""# §13.5a Najtrudniejsze próbki testowe dla MLP (najniższe IoU).
+from ust_toolbox.evaluation.metrics import iou_per_sample
+
+_masks_te = dataset.masks[test_idx]
+_mlp_seg_te = mlp.predict_batch(M_clean[test_idx], mode="segmented").astype(np.float64)
+_mlp_raw_te = mlp.predict_batch(M_clean[test_idx], mode="raw")
+_pos = _masks_te.sum(axis=(1, 2)) > 0
+_pos_idx = np.where(_pos)[0]
+_iou_v = iou_per_sample(_masks_te[_pos], _mlp_seg_te[_pos])
+_order = np.argsort(_iou_v)
+_hardest = _pos_idx[_order[:6]]
+_bwtr_seg_hard = bwtr.predict_batch(M_clean[test_idx][_hardest], mode="segmented")
+
+fig, axes = plt.subplots(6, 4, figsize=(11, 16))
+_cols = ["GT", "MLP raw", "MLP segmented", "BWTR segmented"]
+for r, ti in enumerate(_hardest):
+    _imgs = [_masks_te[ti], _mlp_raw_te[ti], _mlp_seg_te[ti], _bwtr_seg_hard[r]]
+    for c, img in enumerate(_imgs):
+        axes[r, c].imshow(img, cmap="hot" if c == 1 else "gray", vmin=0, vmax=1)
+        axes[r, c].set_xticks([]); axes[r, c].set_yticks([])
+        if r == 0:
+            axes[r, c].set_title(_cols[c], fontsize=11)
+    axes[r, 0].set_ylabel(
+        f"klasa {int(dataset.n_phantoms[test_idx][ti])}\nIoU={_iou_v[_order[r]]:.2f}",
+        fontsize=9)
+fig.suptitle("Najtrudniejsze próbki testowe dla MLP — tryby porażki: scalanie "
+             "stykających się fantomów, przesunięcia, pominięcia", y=1.001)
+plt.tight_layout()
+plt.show()"""))
+
+CELLS.append(code(r"""# §13.5b Test prioru — odpowiedź MLP na wejścia degeneracyjne.
+_triu = np.triu_indices(21, k=1)
+
+def _unflatten(vec, m_null_ref):
+    d = np.zeros((21, 21)); d[_triu] = vec; d[(_triu[1], _triu[0])] = vec
+    return m_null_ref + d
+
+_rng = np.random.default_rng(RANDOM_STATE)
+_delta_te = flatten_measurement(M_clean[test_idx] - mlp.m_null)
+_sigma_f = _delta_te.std(axis=0)
+_cls3 = _pos_idx[dataset.n_phantoms[test_idx][_pos_idx] == 3]
+_iou_c3 = _iou_v[np.isin(_pos_idx, _cls3)]
+_ref = int(_cls3[np.argsort(np.abs(_iou_c3 - np.median(_iou_c3)))[0]])
+_d_ref = flatten_measurement(M_clean[test_idx][_ref] - mlp.m_null)
+
+_degen = {
+    "m_NULL (pusty sygnał)": mlp.m_null.copy(),
+    "szum o amplitudzie Δm": _unflatten(_rng.normal(0.0, _sigma_f), mlp.m_null),
+    "szum 2× amplituda": _unflatten(_rng.normal(0.0, 2.0 * _sigma_f), mlp.m_null),
+    "permutacja cech": _unflatten(_rng.permutation(_d_ref), mlp.m_null),
+    "próbka ref. ×1": _unflatten(_d_ref, mlp.m_null),
+    "sygnał ×0.5": _unflatten(0.5 * _d_ref, mlp.m_null),
+    "sygnał ×2": _unflatten(2.0 * _d_ref, mlp.m_null),
+}
+fig, axes = plt.subplots(2, len(_degen) + 1, figsize=(22, 6))
+axes[0, 0].imshow(_masks_te[_ref], cmap="gray", vmin=0, vmax=1)
+axes[0, 0].set_title("GT próbki ref.", fontsize=9)
+axes[0, 0].axis("off"); axes[1, 0].axis("off")
+for c, (name, M_deg) in enumerate(_degen.items(), start=1):
+    _raw = mlp.predict(M_deg, mode="raw"); _seg = mlp.predict(M_deg, mode="segmented")
+    axes[0, c].imshow(_raw, cmap="hot", vmin=0, vmax=1)
+    axes[0, c].set_title(f"{name}\n(seg: {int(_seg.sum())} px)", fontsize=8.5)
+    axes[1, c].imshow(_seg, cmap="gray", vmin=0, vmax=1)
+    axes[0, c].axis("off"); axes[1, c].axis("off")
+fig.suptitle("Test prioru MLP — wejścia degeneracyjne (góra: raw, dół: segmented). "
+             "Bez sygnału i przy szumie 1×Δm model nie rysuje nic; permutacja cech "
+             "tłumi odpowiedź; skalowanie ×0.5/×2 jej nie zmienia.", y=1.02)
+plt.tight_layout()
+plt.show()"""))
+
+CELLS.append(md(r"""### 13.6 Wyniki na zbiorze testowym
+
+Pełne porównanie z metodami klasycznymi — §10 (tabela, wykres, Wilcoxon,
+galeria). Tu podsumowanie samego MLP:"""))
+
+CELLS.append(code(r"""# §13.6a Metryki MLP na teście per klasa + spójność val→test (z cache).
+_mlp_rows = df_results[df_results.method == "MLP"][
+    ["n_phantoms_class", "iou", "dice", "ssim", "mse", "phantom_error", "n_samples"]
+].round(4)
+display(_mlp_rows)
+_c = _bench["mlp_val_vs_test"]
+print(f"IoU (z wtrąceniami): walidacja {_c['val_iou_positives']:.4f} → "
+      f"test {_c['test_iou_positives']:.4f} (spadek {_c['val_iou_positives']-_c['test_iou_positives']:.4f})")
+print("Czasy:", {m: f"fit {v['fit_time_s']:.0f}s, predykcja {v['inference_per_sample_ms']:.2f} ms/próbkę"
+                 for m, v in _bench["times"].items() if m in ("BWTR", "MLP")})"""))
+
+CELLS.append(md(r"""### 13.7 Interpretacja
+
+**Kompromis ogólność vs prior.** Metody klasyczne rozwiązują pełny problem
+odwrotny — odzyskują dowolny obraz bez założeń o jego strukturze — i płacą za
+tę ogólność limitem ~0.245 IoU, bliskim fizycznej granicy wykonalności
+(plateau forward correlation 0.53, §4.8). MLP rezygnuje z ogólności: uczy się
+z danych, że obrazy to zwarte dyski, i wykorzystuje ten prior do redukcji
+zadania. W zamian dostaje 0.973 IoU — ale wynik jest **warunkowy względem
+rozkładu danych treningowych**. Na obiekcie o innym kształcie wtrąceń model
+wymaga retreningu; metody klasyczne zadziałają bez zmian.
+
+**Odwrócony profil kosztów.** Klasyczne metody nie mają treningu (fit = sekundy),
+ale każda predykcja rozwiązuje układ równań. MLP płaci raz (234 s treningu),
+po czym inferencja jest najszybsza ze wszystkich realnych metod (0.10 ms/próbkę,
+2× szybciej niż BWTR). W scenariuszu monitorowania ciągłego ten profil jest
+korzystny.
+
+**Wniosek dla diagnostyki przemysłowej**: gdy struktura wtrąceń jest regularna
+i dostępne są dane treningowe z wiarygodnym ground truth, uczenie nadzorowane
+dominuje. Gdy rozkład obiektów jest nieznany lub zmienny — metody klasyczne
+pozostają bezpieczniejszym wyborem, bo nie zakładają niczego o obrazie.
 
 ---
 
-**Koniec notebooka.** Pełny pipeline od surowych danych do oceny: 79 komórek,
-~3 min runtime z cache'em.
+**Koniec notebooka.** Pełny pipeline od surowych danych do oceny czterech metod:
+~3 min runtime z cache'em. Wszystkie artefakty (CSV, PNG, JSON) zachowane
+w `experiments/` — czytelne także bez uruchamiania notebooka."""))
 
-Wszystkie artefakty (CSV, PNG, JSON) zachowane w `experiments/` — czytelne także
-bez uruchamiania notebooka."""))
+
+TOC_PLACEHOLDER = "__TOC_PLACEHOLDER__"
+_HEADER_RE = re.compile(r"^##\s+§(\d+)\.\s*(.+)$")
+
+
+def collect_section_headers(cells: list[dict]) -> list[tuple[int, str]]:
+    """Zbiera nagłówki sekcji głównych (## §N. Tytuł) w kolejności wystąpienia.
+
+    Jedyne źródło prawdy dla spisu treści — spis generowany jest stąd, więc
+    nie może się rozjechać ze strukturą notebooka (lekcja z §12).
+    """
+    headers: list[tuple[int, str]] = []
+    for c in cells:
+        first = "".join(c["source"]).split("\n", 1)[0]
+        m = _HEADER_RE.match(first)
+        if m:
+            headers.append((int(m.group(1)), m.group(2).strip()))
+    return headers
+
+
+def build_toc_table(headers: list[tuple[int, str]]) -> str:
+    """Buduje tabelę markdown spisu treści z zebranych nagłówków."""
+    lines = ["| Sekcja | Zawartość |", "|---|---|"]
+    for num, title in headers:
+        lines.append(f"| §{num} | {title} |")
+    return "\n".join(lines)
+
+
+def inject_toc(cells: list[dict]) -> list[tuple[int, str]]:
+    """Podmienia placeholder spisu na wygenerowaną tabelę. Zwraca nagłówki.
+
+    Weryfikuje: (1) placeholder istnieje dokładnie raz, (2) numeracja sekcji
+    jest ściśle rosnąca bez luk i duplikatów — inaczej przerywa build.
+    """
+    headers = collect_section_headers(cells)
+    nums = [n for n, _ in headers]
+    if nums != sorted(set(nums)) or nums != list(range(1, len(nums) + 1)):
+        raise ValueError(f"Numeracja sekcji rozjechana (luka/duplikat/kolejność): {nums}")
+
+    table = build_toc_table(headers)
+    hits = [c for c in cells if TOC_PLACEHOLDER in "".join(c["source"])]
+    if len(hits) != 1:
+        raise ValueError(f"Oczekiwano dokładnie 1 placeholdera spisu, znaleziono {len(hits)}")
+    cell = hits[0]
+    cell["source"] = "".join(cell["source"]).replace(TOC_PLACEHOLDER, table)
+    return headers
 
 
 def main() -> None:
+    headers = inject_toc(CELLS)
+
     nb = nbf.v4.new_notebook()
     nb.cells = CELLS
     nb.metadata = {
@@ -1222,6 +1782,9 @@ def main() -> None:
     print(f"Zapisano: {NB_PATH}")
     print(f"Liczba komórek: {len(CELLS)} (kod: {sum(1 for c in CELLS if c.cell_type=='code')}, "
           f"markdown: {sum(1 for c in CELLS if c.cell_type=='markdown')})")
+    print(f"Spis treści wygenerowany z {len(headers)} nagłówków sekcji:")
+    for num, title in headers:
+        print(f"  §{num}: {title}")
 
 
 if __name__ == "__main__":

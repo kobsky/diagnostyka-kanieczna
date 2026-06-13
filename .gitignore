@@ -3,3 +3,19 @@ __pycache__/
 .ipynb_checkpoints/
 *.egg-info/
 .pytest_cache/
+
+# Pliki konfiguracyjne narzędzi deweloperskich (nie deliverable)
+CLAUDE.md
+
+# Dokumenty wewnętrzne zespołu (audyty robocze, ściągi)
+AUDYT_*.md
+SCIAGA_*.md
+
+# Kopie zapasowe plików roboczych
+*backup*
+*_backup*
+
+# Pre-ablacyjny model MLP (konfiguracja startowa, 35 MB) — odtwarzalny przez
+# train_mlp_baseline.py, nieużywany przez notebook. Finalny mlp_final.pt (19 MB)
+# pozostaje śledzony, bo ładuje go Run All notebooka (§10/§13).
+experiments/neural/mlp_baseline.pt

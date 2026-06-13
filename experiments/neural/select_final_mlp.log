@@ -1,0 +1,113 @@
+Kombinacja: lr=3e-4, hidden=[512,1024], pos_weight=1, dropout=0.0 ...
+    IoU(poz)=0.9814  IoU(kl.3)=0.9627  rozjazd=2.23  próg=0.15  epoki=83
+Kombinacja: lr=3e-4, hidden=[512,1024], pos_weight=1, dropout=0.2 ...
+    IoU(poz)=0.9776  IoU(kl.3)=0.9562  rozjazd=1.73  próg=0.20  epoki=133
+Kombinacja: lr=3e-4, hidden=[512,1024], pos_weight=1, dropout=0.3 ...
+    IoU(poz)=0.9768  IoU(kl.3)=0.9454  rozjazd=1.52  próg=0.30  epoki=133
+
+Wybrano dropout=0.3 (IoU poz=0.9768, rozjazd=1.52)
+Pe³na ewaluacja walidacyjna finalnego modelu...
+Krzywa IoU vs próg segmentacji (model finalny)...
+{
+  "hyperparameters": {
+    "architecture": "MLP",
+    "hidden": [
+      512,
+      1024
+    ],
+    "dropout": 0.3,
+    "lr": 0.0003,
+    "weight_decay": 1e-05,
+    "batch_size": 64,
+    "max_epochs": 150,
+    "patience": 20,
+    "lr_step": 25,
+    "lr_gamma": 0.5,
+    "pos_weight": 1.0,
+    "threshold": 0.3,
+    "final_bias_init": -4.0,
+    "random_state": 42,
+    "n_parameters": 4834816,
+    "best_epoch": 112,
+    "epochs_run": 133
+  },
+  "val_metrics": {
+    "iou": 0.9787840221145848,
+    "dice": 0.9864970574247691,
+    "ssim": 0.8654034043296607,
+    "mse": 0.0007639865304094521,
+    "phantom_error": {
+      "mean_error_px": 0.11697991090666694,
+      "n_true_phantoms": 1281,
+      "n_pred_phantoms": 1286,
+      "detection_rate": 0.994535519125683
+    },
+    "icc": 0.983823499413269,
+    "rie": 0.12197430661182182,
+    "iou_positives_only": 0.976832296721378
+  },
+  "selection_rule": "max IoU(poz.) na val; przy r\u00f3\u017cnicy <=0.005 mniejszy rozjazd train/val; kontrola braku regresji na klasie 3",
+  "candidates": [
+    {
+      "dropout": 0.0,
+      "iou_all": 0.9829865727968853,
+      "iou_positives": 0.9814214534289668,
+      "dice_all": 0.9890261709357755,
+      "mse_all": 0.0009398223846981647,
+      "train_loss_best": 0.002487166349255919,
+      "val_loss_best": 0.005536393766978428,
+      "overfit_ratio": 2.2259845098960676,
+      "threshold": 0.15000000000000002,
+      "pos_weight_effective": 1.0,
+      "n_parameters": 4834816,
+      "epochs_run": 83,
+      "best_epoch": 62,
+      "train_time_s": 150.66025900000386,
+      "iou_class0": 1.0,
+      "iou_class1": 0.9959349593495935,
+      "iou_class2": 0.9876163497176225,
+      "iou_class3": 0.9627081668041254
+    },
+    {
+      "dropout": 0.2,
+      "iou_all": 0.9794769945189143,
+      "iou_positives": 0.977589017864777,
+      "dice_all": 0.9870061223680503,
+      "mse_all": 0.0007618368679510023,
+      "train_loss_best": 0.0029486655028705113,
+      "val_loss_best": 0.005092112136468469,
+      "overfit_ratio": 1.7269209177885123,
+      "threshold": 0.2,
+      "pos_weight_effective": 1.0,
+      "n_parameters": 4834816,
+      "epochs_run": 133,
+      "best_epoch": 112,
+      "train_time_s": 219.90722860000096,
+      "iou_class0": 1.0,
+      "iou_class1": 0.9959349593495935,
+      "iou_class2": 0.9846091969184716,
+      "iou_class3": 0.9562308352271903
+    },
+    {
+      "dropout": 0.3,
+      "iou_all": 0.9787840221145848,
+      "iou_positives": 0.976832296721378,
+      "dice_all": 0.9864970574247691,
+      "mse_all": 0.0007639865304094521,
+      "train_loss_best": 0.003426828302823032,
+      "val_loss_best": 0.005219754317911815,
+      "overfit_ratio": 1.5232027567916855,
+      "threshold": 0.3,
+      "pos_weight_effective": 1.0,
+      "n_parameters": 4834816,
+      "epochs_run": 133,
+      "best_epoch": 112,
+      "train_time_s": 234.42369110000436,
+      "iou_class0": 1.0,
+      "iou_class1": 0.9959349593495935,
+      "iou_class2": 0.9873731821543628,
+      "iou_class3": 0.9454382416509968
+    }
+  ],
+  "cache_size_mb": 19.371487
+}

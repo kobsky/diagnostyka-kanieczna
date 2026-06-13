@@ -1,3 +1,3 @@
 """
-Moduł data — wczytywanie i augmentacja zbiorów danych UST.
+Moduł data — wczytywanie i podział zbiorów danych UST.
 """

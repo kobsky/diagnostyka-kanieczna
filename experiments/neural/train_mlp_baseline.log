@@ -1,0 +1,64 @@
+Trening MLP (max 150 epok, early stopping patience=20)...
+Ewaluacja na walidacji (641 próbek)...
+{
+  "hyperparameters": {
+    "architecture": "MLP",
+    "hidden": [
+      512,
+      1024,
+      2048,
+      1024
+    ],
+    "dropout": 0.3,
+    "lr": 0.001,
+    "weight_decay": 1e-05,
+    "batch_size": 64,
+    "max_epochs": 150,
+    "patience": 20,
+    "lr_step": 25,
+    "lr_gamma": 0.5,
+    "pos_weight": 49.222014451032976,
+    "threshold": 0.9000000000000001,
+    "final_bias_init": -4.0,
+    "random_state": 42,
+    "n_parameters": 9038336,
+    "best_epoch": 37,
+    "epochs_run": 58
+  },
+  "n_parameters": 9038336,
+  "pixel_stats_train": {
+    "n_pixels_train": 12247040,
+    "n_inclusion_pixels_train": 243858,
+    "inclusion_density": 0.019911586799749165,
+    "background_to_inclusion_ratio": 49.222014451032976
+  },
+  "split_sizes": {
+    "train": 2990,
+    "val": 641,
+    "test": 641
+  },
+  "training": {
+    "epochs_run": 58,
+    "best_epoch": 37,
+    "final_train_loss": 0.012718250266709256,
+    "best_val_loss": 0.0602395304905495,
+    "train_loss_at_best_epoch": 0.022831687154279506,
+    "train_time_s": 216.33694560000004
+  },
+  "val_metrics": {
+    "iou": 0.926363874846552,
+    "dice": 0.9539278989960163,
+    "ssim": 0.7837687992103964,
+    "mse": 0.0034600256096087613,
+    "phantom_error": {
+      "mean_error_px": 0.41032617519492637,
+      "n_true_phantoms": 1281,
+      "n_pred_phantoms": 1303,
+      "detection_rate": 0.9804839968774395
+    },
+    "icc": 0.9263951562683979,
+    "rie": 0.3499766289896263,
+    "iou_positives_only": 0.9195898531118226
+  },
+  "cache_size_mb": 36.212541
+}

@@ -143,7 +143,8 @@ class ProbeGeometry:
 
         mds = MDS(
             n_components=2,
-            dissimilarity="precomputed",
+            metric="precomputed",  # zastępuje przestarzały argument 'dissimilarity'
+            init="random",         # jawnie: losowa inicjalizacja (dotychczasowe zachowanie)
             random_state=random_state,
             n_init=10,
             normalized_stress="auto",

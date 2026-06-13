@@ -3,8 +3,15 @@
 Przedmiot: SIB 506 53 05. Zespół: 3 osoby.
 
 Rekonstruujemy przekroje 64×64 pikseli z pomiarów czasu przelotu (ToF)
-21-czujnikowej sondy ultradźwiękowej. Porównujemy trzy metody:
-**CURI** i **Tikhonow** (baseline'y z Wykładu 2) oraz **BWTR** (metoda główna z Wykładu 3).
+21-czujnikowej sondy ultradźwiękowej. Porównujemy cztery metody:
+**CURI** i **Tikhonow** (baseline'y z Wykładu 2), **BWTR** (metoda główna z Wykładu 3)
+oraz **MLP** (sieć gęsta, uczenie nadzorowane mapowania pomiar→obraz) jako
+rozszerzenie porównawcze.
+
+Kluczowe wyniki (test split, próbki z wtrąceniami): MLP IoU 0,973 — wykorzystuje
+prior kształtu z danych (zwarte dyski), redukując problem do detekcji i lokalizacji;
+metody klasyczne IoU ≈ 0,24–0,27 — rozwiązują pełny problem odwrotny bez założeń
+o obrazie. Pakiet: **16 modułów**, **119 testów** pytest.
 
 ---
 
@@ -23,7 +30,7 @@ pytest tests/
 jupyter notebook notebooks/eksperymenty.ipynb
 ```
 
-> Dane (`data/*.csv`) i wykłady (`docs/*.pdf`) nie są wersjonowane — pobierz osobno.
+> Dane (`data/*.csv`) oraz materiały referencyjne (`docs/`) są zawarte w repozytorium.
 
 ---
 
@@ -31,8 +38,8 @@ jupyter notebook notebooks/eksperymenty.ipynb
 
 ```
 .
-├── data/               # Dane CSV (8 plików, nie w repo)
-├── docs/               # PDFy wykładów (nie w repo)
+├── data/               # Dane CSV (8 plików)
+├── docs/               # PDFy materiałów referencyjnych
 ├── experiments/        # Wyniki eksperymentów JSON/CSV (lokalne)
 ├── notebooks/          # Notebook narracyjny
 ├── raport/             # Źródła raportu PDF
@@ -41,10 +48,10 @@ jupyter notebook notebooks/eksperymenty.ipynb
     ├── data/           # Wczytywanie danych (USTDataset)
     ├── physics/        # Geometria sondy, macierz wrażliwości S
     ├── preprocessing/  # Outliersy, m_NULL, delta
-    ├── reconstructors/ # CURI, Tikhonow, BWTR + klasa bazowa
-    ├── postprocessing/ # Filtry, segmentacja
+    ├── reconstructors/ # CURI, Tikhonow, BWTR, MLP + klasa bazowa
+    ├── postprocessing/ # Segmentacja
     ├── evaluation/     # Metryki, benchmark
-    └── visualization/  # Wykresy tomogramów i porównań
+    └── visualization/  # Pomocnicze wykresy (wizualizacje w notebooku)
 ```
 
 ---

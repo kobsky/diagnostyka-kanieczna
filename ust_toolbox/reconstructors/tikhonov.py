@@ -20,9 +20,13 @@ class TikhonovReconstructor(BaseReconstructor):
     Rozwiązanie SVD-based — tańsze pamięciowo niż jawne S^T S (4096×4096):
         S = U·Σ·V^T  →  K = V · diag(σ/(σ²+λ)) · U^T  (kształt 4096×210)
 
-    Dobór λ zgodnie z Wykładem 2: wymagany docelowy współczynnik uwarunkowania
+    Dobór λ: wymagany docelowy współczynnik uwarunkowania
     C(λ) = (σ_max² + λ)/(σ_min² + λ) = target_cond, rozwiązany analitycznie:
         λ = (σ_max² - target_cond·σ_min²) / (target_cond - 1)
+
+    Uwaga o `sign`: sign=-1 hardcoded; nie jest tunowany empirycznie (w odróżnieniu
+    od CURI/BWTR, gdzie sign jest wyznaczany z siatki {-1, +1} w fit()). Tikhonow
+    bezpośredni pełni rolę negative result — brak tunowania znaku jest celowy.
     """
 
     def __init__(

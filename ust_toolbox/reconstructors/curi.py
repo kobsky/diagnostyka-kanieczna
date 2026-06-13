@@ -31,6 +31,11 @@ class CURIReconstructor(BaseReconstructor):
 
     Pipeline segmented:
         raw → adaptive_segment (peak detection + lokalny próg + morfologia + filtr rozmiaru).
+
+    Tunowane w `fit()`: `sign`, `log_sigma`, `smooth_sigma` (rdzeń) oraz parametry
+    postprocessingu. Znak `sign` zależy od złożenia konwencji (kierunek Δm,
+    normalizacja per-piksel, konwencja LoG), więc jest wyznaczany empirycznie na
+    walidacji z siatki {-1, +1}, a nie zakładany a priori.
     """
 
     def __init__(
@@ -60,6 +65,7 @@ class CURIReconstructor(BaseReconstructor):
         self.post_region_threshold_factor = post_region_threshold_factor
         self.post_min_component_size = post_min_component_size
         self.post_max_component_size = post_max_component_size
+        self._simple_threshold: float = 0.5
         self._col_norm: np.ndarray | None = None
         if self.S is not None:
             self._update_col_norm()
@@ -120,7 +126,7 @@ class CURIReconstructor(BaseReconstructor):
         if M_val is None or I_val is None:
             return
 
-        # ETAP 1: tuning rdzenia (sign × log_sigma × smooth_sigma) — kryterium: IoU raw>0.5.
+        # Tuning rdzenia: sign × log_sigma × smooth_sigma, kryterium IoU raw > 0.5.
         best_core = None
         initial_sign = self.sign
         for sign in (initial_sign, -initial_sign):
@@ -139,8 +145,7 @@ class CURIReconstructor(BaseReconstructor):
         self.smooth_sigma = best_core["smooth_sigma"]
         self._val_iou_raw = best_core["iou"]
 
-        # ETAP 2: tuning postprocessingu (peak_thr × region_factor) — kryterium:
-        # macro-average IoU per klasa (z założenia I_val zawiera różne klasy).
+        # Tuning postprocessingu: peak_thr × region_factor.
         if not self.use_postprocessing:
             self._val_iou = best_core["iou"]
             return

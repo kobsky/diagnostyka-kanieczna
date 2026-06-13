@@ -153,14 +153,20 @@ def forward_predict(
     return out[0] if single else out
 
 
+# Domyślna ścieżka konfiguracji S — liczona względem położenia pakietu,
+# nie względem katalogu uruchomienia (CWD). Plik leży w
+# ust_toolbox/physics/, więc parents[2] = katalog główny projektu.
+_DEFAULT_CONFIG = Path(__file__).resolve().parents[2] / "experiments" / "chosen_S_config.json"
+
+
 def load_chosen_S(
-    config_path: Path | str = "experiments/chosen_S_config.json",
+    config_path: Path | str = _DEFAULT_CONFIG,
 ) -> tuple[np.ndarray, ProbeGeometry]:
     """
     Wczytuje finalną konfigurację S z pliku JSON i buduje macierz wrażliwości.
 
-    Używane przez wszystkie rekonstruktory w Fazach 3 i 4 — gwarantuje
-    spójność S w całym projekcie (jeden plik konfiguracyjny, jedno źródło prawdy).
+    Używane przez wszystkie rekonstruktory — gwarantuje spójność macierzy S
+    między metodami (jeden plik konfiguracyjny, jedno źródło prawdy).
 
     Returns:
         S: macierz wrażliwości (210, 4096) lub (420, 4096) zależnie od symmetric.

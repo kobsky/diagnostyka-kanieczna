@@ -6,9 +6,11 @@ import numpy as np
 from ust_toolbox.evaluation.metrics import (
     compute_all_metrics,
     dice,
+    icc_pearson,
     iou,
     mse,
     phantom_position_error,
+    rie,
     ssim_score,
 )
 
@@ -82,3 +84,36 @@ def test_compute_all_metrics_structure() -> None:
     m = _disk(64, 32, 32, 5)
     out = compute_all_metrics(m, m)
     assert set(out.keys()) == {"iou", "dice", "ssim", "mse", "phantom_error"}
+
+
+def test_icc_identyczne_obrazy() -> None:
+    m = _disk(64, 32, 32, 8)
+    assert abs(icc_pearson(m, m) - 1.0) < 1e-9
+
+
+def test_icc_antykorelacja() -> None:
+    m = _disk(64, 32, 32, 8)
+    assert abs(icc_pearson(m, 1.0 - m) - (-1.0)) < 1e-9
+
+
+def test_icc_pomija_probki_o_zerowej_wariancji() -> None:
+    # Batch: jedna pusta maska (nieokreślona korelacja) + jedna idealna para.
+    empty = np.zeros((64, 64))
+    m = _disk(64, 32, 32, 8)
+    val = icc_pearson(np.stack([empty, m]), np.stack([empty, m]))
+    assert abs(val - 1.0) < 1e-9
+
+
+def test_rie_zero_dla_idealnej_rekonstrukcji() -> None:
+    m = _disk(64, 32, 32, 8)
+    assert rie(m, m) == 0.0
+
+
+def test_rie_jeden_dla_pustej_predykcji() -> None:
+    # ||0 − I|| / ||I|| = 1 — błąd rzędu energii obrazu referencyjnego.
+    m = _disk(64, 32, 32, 8)
+    assert abs(rie(m, np.zeros((64, 64))) - 1.0) < 1e-9
+
+
+def test_rie_nan_dla_pustej_referencji() -> None:
+    assert np.isnan(rie(np.zeros((64, 64)), np.ones((64, 64))))

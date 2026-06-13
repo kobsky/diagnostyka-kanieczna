@@ -34,7 +34,12 @@ class BWTRReconstructor(BaseReconstructor):
 
     Parametry "metody" (block_size, n_coefficients) NIE są tunowane w `fit()`
     — te idą do ablacji w `phase4_ablations.py` (są przedmiotem badania).
-    Tunowane: `lambda_`, `simple_threshold`, opcjonalnie wybór trybu post.
+    Tunowane: `lambda_`, `sign`, `simple_threshold`, opcjonalnie wybór trybu post.
+
+    Uwaga o `sign`: efektywny znak rekonstrukcji zależy od złożenia kilku
+    konwencji (kierunek Δm = M − m_NULL, normalizacja per-piksel, konwencja
+    znaku w postprocessingu), dlatego nie jest zakładany a priori, lecz
+    wyznaczany empirycznie na walidacji z siatki {-1, +1}.
     """
 
     def __init__(
@@ -113,7 +118,7 @@ class BWTRReconstructor(BaseReconstructor):
         sigma = self._sigma
         d = sigma / (sigma ** 2 + self.lambda_)
         K = self._Vt.T @ np.diag(d) @ self._U.T  # (n_unknowns, n_meas)
-        # Złóż w jedną macierz rekonstrukcji.
+        # Prekompozycja D_inv @ K: rekonstrukcja jednym mnożeniem zamiast dwóch (wydajność predict_batch).
         self._reconstruction_matrix = self._D_inv @ K  # (4096, n_meas)
 
     def fit(
